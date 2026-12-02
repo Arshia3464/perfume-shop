@@ -27,8 +27,8 @@ export default async function ProductPage({
     );
   }
 
-  const endpoint = process.env.MINIO_ENDPOINT?.replace(/\/$/, "");
-  const bucket = process.env.MINIO_BUCKET_NAME || "perfumes";
+  const endpoint = process.env.S3_ENDPOINT?.replace(/\/$/, "");
+  const bucket = process.env.S3_BUCKET_NAME || "perfumes";
 
   const imageUrl = item.image
     ? item.image.startsWith("http://") || item.image.startsWith("https://")

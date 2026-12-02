@@ -8,7 +8,7 @@ A modern e-commerce web application for luxury fragrances, built with cutting-ed
 - **Styling:** Tailwind CSS v4, Motion
 - **Database & ORM:** PostgreSQL, Drizzle ORM
 - **Auth:** Better Auth
-- **Storage:** S3-compatible Object Storage (MinIO)
+- **Storage:** S3-compatible Object Storage (RustFS)
 - **State Management:** Zustand
 
 ---
@@ -19,7 +19,7 @@ Ensure you have the following installed on your local machine:
 
 - [Node.js](https://nodejs.org/) (>= 20)
 - [pnpm](https://pnpm.io/) (>= 9.x)
-- Docker & Docker Compose (recommended for running PostgreSQL and MinIO locally)
+- Docker & Docker Compose (recommended for running PostgreSQL and RustFS locally)
 
 ---
 
@@ -54,12 +54,12 @@ Open `.env` and configure your environment variables. Here is a breakdown of wha
   - _Local Example:_ `postgresql://postgres:mysecretpassword@localhost:5432/perfumedb`
   - _Production Example:_ `postgresql://<user>:<password>@<db-host>:5432/<dbname>?sslmode=require`
 
-#### Object Storage (MinIO / S3)
+#### Object Storage (S3-compatible, e.g. RustFS)
 
-- `MINIO_ENDPOINT`: The URL endpoint for your S3-compatible storage or MinIO container.
-- `MINIO_ACCESS_KEY`: Access key ID for authentication.
-- `MINIO_SECRET_KEY`: Secret access key for authentication.
-- `MINIO_BUCKET_NAME`: The name of the bucket where perfume assets and images are stored.
+- `S3_ENDPOINT`: The URL endpoint for your S3-compatible storage or storage container.
+- `S3_ACCESS_KEY`: Access key ID for authentication.
+- `S3_SECRET_KEY`: Secret access key for authentication.
+- `S3_BUCKET_NAME`: The name of the bucket where perfume assets and images are stored.
 
 #### Authentication (Better Auth)
 

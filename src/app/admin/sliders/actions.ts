@@ -11,26 +11,26 @@ import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
 
-// Initialize the S3 client to connect to Chabokan MinIO container
+// Initialize the S3 client to connect to S3-compatible object storage
 const s3Client = new S3Client({
-  endpoint: process.env.MINIO_ENDPOINT,
+  endpoint: process.env.S3_ENDPOINT,
   region: "us-east-1", // AWS client requires a placeholder region format
   credentials: {
-    accessKeyId: process.env.MINIO_ACCESS_KEY!,
-    secretAccessKey: process.env.MINIO_SECRET_KEY!,
+    accessKeyId: process.env.S3_ACCESS_KEY!,
+    secretAccessKey: process.env.S3_SECRET_KEY!,
   },
-  forcePathStyle: true, // Required for self-hosted MinIO clusters
+  forcePathStyle: true, // Required for self-hosted S3-compatible storage
 });
 
 // // Helper function to extract file keys safely from your full URLs
 // function getS3KeyFromUrl(url: string | null | undefined): string | null {
 //   if (!url) return null;
-//   // Double check that the asset belongs to our MinIO endpoint before trying to delete
-//   const isMinioAsset =
+//   // Double check that the asset belongs to our S3 storage endpoint before trying to delete
+//   const isStorageAsset =
 //     url.includes("chbkn.run") ||
 //     url.includes("chabokan.net") ||
-//     (process.env.MINIO_ENDPOINT && url.includes(process.env.MINIO_ENDPOINT));
-//   if (!isMinioAsset) return null;
+//     (process.env.S3_ENDPOINT && url.includes(process.env.S3_ENDPOINT));
+//   if (!isStorageAsset) return null;
 
 //   return url.split("/").pop() || null;
 // }
@@ -55,7 +55,7 @@ export async function createSlider(formData: FormData) {
 
       await s3Client.send(
         new PutObjectCommand({
-          Bucket: process.env.MINIO_BUCKET_NAME,
+          Bucket: process.env.S3_BUCKET_NAME,
           Key: uniqueFileName,
           Body: buffer,
           ContentType: imageFile.type,
@@ -63,7 +63,7 @@ export async function createSlider(formData: FormData) {
       );
 
       // Construct your permanent static public file URL
-      imageUrl = `${process.env.MINIO_BUCKET_NAME}/${uniqueFileName}`;
+      imageUrl = `${process.env.S3_BUCKET_NAME}/${uniqueFileName}`;
     }
 
     await db.insert(sliderItem).values({
@@ -112,7 +112,7 @@ export async function updateSlider(formData: FormData) {
 
       await s3Client.send(
         new PutObjectCommand({
-          Bucket: process.env.MINIO_BUCKET_NAME,
+          Bucket: process.env.S3_BUCKET_NAME,
           Key: uniqueFileName,
           Body: buffer,
           ContentType: imageFile.type,
@@ -125,7 +125,7 @@ export async function updateSlider(formData: FormData) {
         try {
           await s3Client.send(
             new DeleteObjectCommand({
-              Bucket: process.env.MINIO_BUCKET_NAME,
+              Bucket: process.env.S3_BUCKET_NAME,
               Key: existingSlider.image,
             }),
           );
@@ -137,7 +137,7 @@ export async function updateSlider(formData: FormData) {
         }
       }
 
-      updatedImageUrl = `${process.env.MINIO_BUCKET_NAME}/${uniqueFileName}`;
+      updatedImageUrl = `${process.env.S3_BUCKET_NAME}/${uniqueFileName}`;
     }
 
     await db
@@ -175,12 +175,12 @@ export async function deleteSlider(id: string) {
         try {
           await s3Client.send(
             new DeleteObjectCommand({
-              Bucket: process.env.MINIO_BUCKET_NAME,
+              Bucket: process.env.S3_BUCKET_NAME,
               Key: existingSlider.image,
             }),
           );
         } catch (s3Error) {
-          // If the image asset doesn't exist anymore, MinIO won't break,
+          // If the image asset doesn't exist anymore, S3 storage won't break,
           // but logging unexpected connection context is helpful.
           console.warn("Storage deletion bypassed or skipped:", s3Error);
         }

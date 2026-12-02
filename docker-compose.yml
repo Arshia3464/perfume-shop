@@ -1,51 +1,126 @@
+# Full production stack. On the server:
+#   git clone https://github.com/Arshia3464/perfume-shop && cd perfume-shop
+#   cp .env.production.example .env   # then edit it
+#   docker compose up -d --build
+#
+# (For local dev with `pnpm dev`, use docker-compose.dev.yml instead.)
+
+x-db-url: &db-url postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-mysecretpassword}@db:5432/${POSTGRES_DB:-perfumedb}
+
 services:
-  # 1. PostgreSQL Database
+  # 1. PostgreSQL (not exposed to the internet, only reachable inside the compose network)
   db:
     image: postgres:16-alpine
-    container_name: perfume_db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: mysecretpassword
-      POSTGRES_DB: perfumedb
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mysecretpassword}
+      POSTGRES_DB: ${POSTGRES_DB:-perfumedb}
     volumes:
       - pgdata:/var/lib/postgresql/data
-    ports:
-      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
 
-  # 2. MinIO Object Storage (Using quay.io mirror)
-  minio:
-    image: quay.io/minio/minio:latest
-    container_name: perfume_minio
+  # 2. RustFS: S3-compatible object storage (MinIO replacement).
+  #    Port 9000 must be public: browsers load product images from it.
+  storage:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      RUSTFS_VOLUMES: /data
+      RUSTFS_ADDRESS: ":9000"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CONSOLE_ADDRESS: ":9001"
+    ports:
+      - "${S3_API_PORT:-9000}:9000"
+      - "${S3_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - storagedata:/data
+
+  # 3. One-shot: create the bucket and make it publicly readable
+  storage-init:
+    image: amazon/aws-cli:latest
+    depends_on:
+      - storage
+    restart: "no"
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      AWS_DEFAULT_REGION: us-east-1
+      AWS_ENDPOINT_URL: http://storage:9000
+      BUCKET: ${S3_BUCKET_NAME:-perfumes}
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        until aws s3api head-bucket --bucket "$$BUCKET" 2>/dev/null || aws s3api create-bucket --bucket "$$BUCKET"; do
+          echo "Waiting for storage..."; sleep 2;
+        done
+        aws s3api put-bucket-policy --bucket "$$BUCKET" --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$$BUCKET/*\"]}]}"
+        echo "Bucket $$BUCKET ready (public read)."
+
+  # 4. One-shot: run Drizzle migrations (same as the CI `db:migrate` step)
+  migrate:
+    build:
+      context: .
+      target: migrator
+    image: perfume-shop-migrator
+    restart: "no"
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+
+  # 5. Optional one-shot seed (run manually: `docker compose run --rm seed`)
+  #    Uses a profile so `docker compose up` won't wipe your data on every restart.
+  seed:
+    profiles: ["seed"]
+    build:
+      context: .
+      target: migrator
+    image: perfume-shop-migrator
+    restart: "no"
+    command: ["pnpm", "exec", "tsx", "src/db/seed.ts"]
+    environment:
+      DATABASE_URL: *db-url
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # 6. The Next.js app (built from the Dockerfile, no registry needed)
+  app:
+    build:
+      context: .
+      target: runner
+    image: perfume-shop-app
     restart: unless-stopped
     ports:
-      - "9000:9000" # S3 API
-      - "9001:9001" # Web Dashboard
+      - "${APP_PORT:-3000}:3000"
     environment:
-      MINIO_ROOT_USER: minioadmin
-      MINIO_ROOT_PASSWORD: minioadmin
-    volumes:
-      - miniodata:/data
-    command: server /data --console-address ":9001"
-
-  # 3. MinIO Auto Bucket Creator (Using quay.io mirror)
-  minio-init:
-    image: quay.io/minio/mc:latest
-    container_name: perfume_minio_init
+      DATABASE_URL: *db-url
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
+      BETTER_AUTH_URL: ${APP_URL:-http://localhost:3000}
+      # Used BOTH by the server (uploads) and by browsers (image URLs),
+      # so it must be the public address of the storage, e.g. http://<server-ip>:9000
+      S3_ENDPOINT: ${S3_PUBLIC_URL:-http://localhost:9000}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      S3_BUCKET_NAME: ${S3_BUCKET_NAME:-perfumes}
     depends_on:
-      - minio
-    entrypoint: >
-      /bin/sh -c "
-      until /usr/bin/mc alias set local http://minio:9000 minioadmin minioadmin; do
-        echo 'Waiting for MinIO to be healthy...';
-        sleep 1;
-      done;
-      /usr/bin/mc mb --ignore-existing local/perfumes;
-      /usr/bin/mc anonymous set download local/perfumes;
-      echo 'Bucket perfumes ready.';
-      exit 0;
-      "
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+      storage-init:
+        condition: service_completed_successfully
 
 volumes:
   pgdata:
-  miniodata:
+  storagedata:

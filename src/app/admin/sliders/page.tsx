@@ -15,7 +15,7 @@ const page = async () => {
     <SlidersClient
       Sliders={sliders}
       Products={products}
-      BASE_URL={process.env.MINIO_ENDPOINT}
+      BASE_URL={process.env.S3_ENDPOINT}
     />
   );
 };

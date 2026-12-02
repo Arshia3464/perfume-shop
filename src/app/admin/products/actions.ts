@@ -12,11 +12,11 @@ import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
 
 const s3Client = new S3Client({
-  endpoint: process.env.MINIO_ENDPOINT,
+  endpoint: process.env.S3_ENDPOINT,
   region: "us-east-1",
   credentials: {
-    accessKeyId: process.env.MINIO_ACCESS_KEY!,
-    secretAccessKey: process.env.MINIO_SECRET_KEY!,
+    accessKeyId: process.env.S3_ACCESS_KEY!,
+    secretAccessKey: process.env.S3_SECRET_KEY!,
   },
   forcePathStyle: true,
 });
@@ -44,7 +44,7 @@ export async function createProduct(formData: FormData) {
 
       await s3Client.send(
         new PutObjectCommand({
-          Bucket: process.env.MINIO_BUCKET_NAME,
+          Bucket: process.env.S3_BUCKET_NAME,
           Key: uniqueFileName,
           Body: buffer,
           ContentType: imageFile.type,
@@ -116,7 +116,7 @@ export async function updateProduct(formData: FormData) {
         try {
           await s3Client.send(
             new DeleteObjectCommand({
-              Bucket: process.env.MINIO_BUCKET_NAME,
+              Bucket: process.env.S3_BUCKET_NAME,
               Key: existing[0].image,
             }),
           );
@@ -133,7 +133,7 @@ export async function updateProduct(formData: FormData) {
 
       await s3Client.send(
         new PutObjectCommand({
-          Bucket: process.env.MINIO_BUCKET_NAME,
+          Bucket: process.env.S3_BUCKET_NAME,
           Key: uniqueFileName,
           Body: buffer,
           ContentType: imageFile.type,
@@ -161,7 +161,7 @@ export async function deleteProduct(
     try {
       await s3Client.send(
         new DeleteObjectCommand({
-          Bucket: process.env.MINIO_BUCKET_NAME,
+          Bucket: process.env.S3_BUCKET_NAME,
           Key: imageKey,
         }),
       );

@@ -4,11 +4,11 @@ import Image from "next/image";
 export const dynamic = "force-dynamic";
 
 const diagnosticClient = new S3Client({
-  endpoint: process.env.MINIO_ENDPOINT,
+  endpoint: process.env.S3_ENDPOINT,
   region: "us-east-1",
   credentials: {
-    accessKeyId: process.env.MINIO_ACCESS_KEY!,
-    secretAccessKey: process.env.MINIO_SECRET_KEY!,
+    accessKeyId: process.env.S3_ACCESS_KEY!,
+    secretAccessKey: process.env.S3_SECRET_KEY!,
   },
   forcePathStyle: true,
 });
@@ -20,7 +20,7 @@ export default async function DebugStoragePage() {
   try {
     const data = await diagnosticClient.send(
       new ListObjectsV2Command({
-        Bucket: process.env.MINIO_BUCKET_NAME!,
+        Bucket: process.env.S3_BUCKET_NAME!,
       }),
     );
     fileObjects = data.Contents || [];
@@ -45,7 +45,7 @@ export default async function DebugStoragePage() {
           dir="ltr"
         >
           <p className="font-bold mb-2">
-            ❌ MinIO Object Storage Listing Failed:
+            ❌ S3 Object Storage Listing Failed:
           </p>
           <pre className="whitespace-pre-wrap">{storageError}</pre>
         </div>
@@ -53,7 +53,7 @@ export default async function DebugStoragePage() {
 
       {!storageError && fileObjects.length === 0 && (
         <div className="border border-dashed border-gray-300 rounded-xl p-8 text-center text-sm text-gray-400">
-          سرور MinIO متصل است اما این باکت (`{process.env.MINIO_BUCKET_NAME}`)
+          سرور ذخیره‌سازی متصل است اما این باکت (`{process.env.S3_BUCKET_NAME}`)
           کاملاً خالی است.
         </div>
       )}
@@ -62,7 +62,7 @@ export default async function DebugStoragePage() {
         <div className="space-y-6">
           <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-4">
             {fileObjects.map((file) => {
-              const fileUrl = `${process.env.MINIO_ENDPOINT}/${process.env.MINIO_BUCKET_NAME}/${file.Key}`;
+              const fileUrl = `${process.env.S3_ENDPOINT}/${process.env.S3_BUCKET_NAME}/${file.Key}`;
               return (
                 <div
                   key={file.Key}
@@ -104,7 +104,7 @@ export default async function DebugStoragePage() {
 
           <div className="bg-gray-900 rounded-xl p-4 text-left" dir="ltr">
             <p className="text-xs text-gray-400 font-bold mb-2">
-              📦 Raw MinIO SDK S3 Payload Object Metadata:
+              📦 Raw S3 SDK Payload Object Metadata:
             </p>
             <pre className="text-cyan-400 font-mono text-xs overflow-x-auto max-h-96 whitespace-pre">
               {JSON.stringify(fileObjects, null, 2)}

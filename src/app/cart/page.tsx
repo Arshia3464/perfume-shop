@@ -66,7 +66,7 @@ export default async function PublicCartPage() {
         <CartPageClient
           initialItems={serializedItems}
           userId={session.user.id}
-          BASE_URL={process.env.MINIO_ENDPOINT}
+          BASE_URL={process.env.S3_ENDPOINT}
         />
       </div>
     </div>

@@ -14,7 +14,7 @@ export default async function AdminProductsPage() {
 
   return (
     <ProductsClient
-      BASE_URL={process.env.MINIO_ENDPOINT}
+      BASE_URL={process.env.S3_ENDPOINT}
       initialProducts={serializedProducts}
     />
   );

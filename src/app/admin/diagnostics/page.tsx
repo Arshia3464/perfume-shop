@@ -12,11 +12,11 @@ import {
 
 // Temporary client runner for checking the S3 configuration context
 const diagnosticS3 = new S3Client({
-  endpoint: process.env.MINIO_ENDPOINT,
+  endpoint: process.env.S3_ENDPOINT,
   region: "us-east-1",
   credentials: {
-    accessKeyId: process.env.MINIO_ACCESS_KEY || "",
-    secretAccessKey: process.env.MINIO_SECRET_KEY || "",
+    accessKeyId: process.env.S3_ACCESS_KEY || "",
+    secretAccessKey: process.env.S3_SECRET_KEY || "",
   },
   forcePathStyle: true,
 });
@@ -27,10 +27,10 @@ export default async function DiagnosticsPage() {
   // 1. Core String Presence Validations
   const envChecks = {
     DATABASE_URL: !!process.env.DATABASE_URL,
-    MINIO_ENDPOINT: !!process.env.MINIO_ENDPOINT,
-    MINIO_BUCKET_NAME: !!process.env.MINIO_BUCKET_NAME,
-    MINIO_ACCESS_KEY: !!process.env.MINIO_ACCESS_KEY,
-    MINIO_SECRET_KEY: !!process.env.MINIO_SECRET_KEY,
+    S3_ENDPOINT: !!process.env.S3_ENDPOINT,
+    S3_BUCKET_NAME: !!process.env.S3_BUCKET_NAME,
+    S3_ACCESS_KEY: !!process.env.S3_ACCESS_KEY,
+    S3_SECRET_KEY: !!process.env.S3_SECRET_KEY,
   };
 
   // 2. Database Handshake Test
@@ -49,12 +49,12 @@ export default async function DiagnosticsPage() {
   // 3. Object Storage Connection Test
   let storageLive = false;
   let storageErrorReason = "";
-  if (envChecks.MINIO_BUCKET_NAME && envChecks.MINIO_ACCESS_KEY) {
+  if (envChecks.S3_BUCKET_NAME && envChecks.S3_ACCESS_KEY) {
     try {
       // Try to list maximum 1 object from the bucket to verify access keys are valid
       await diagnosticS3.send(
         new ListObjectsV2Command({
-          Bucket: process.env.MINIO_BUCKET_NAME,
+          Bucket: process.env.S3_BUCKET_NAME,
           MaxKeys: 1,
         }),
       );
@@ -136,7 +136,7 @@ export default async function DiagnosticsPage() {
             </div>
           </div>
 
-          {/* MINIO DIAGNOSTIC CARD */}
+          {/* OBJECT STORAGE DIAGNOSTIC CARD */}
           <div className="bg-[var(--secondary)]/10 border border-[var(--accent)]/10 rounded-2xl p-6 flex items-start gap-4">
             <div
               className={`p-3 rounded-xl bg-black/20 ${storageLive ? "text-emerald-400" : "text-rose-400"}`}
@@ -145,7 +145,7 @@ export default async function DiagnosticsPage() {
             </div>
             <div className="space-y-1 flex-1">
               <h3 className="text-sm font-medium text-[var(--foreground)]">
-                ذخیره‌سازی ابری (MinIO Object Storage)
+                ذخیره‌سازی ابری (S3 Object Storage)
               </h3>
               {storageLive ? (
                 <p className="text-xs text-emerald-400 font-light">
