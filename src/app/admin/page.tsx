@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { user, product, order } from "@/db/schema";
-import { sql } from "drizzle-orm";
+import { desc, sql } from "drizzle-orm";
 import {
   FiUsers,
   FiBox,
@@ -10,7 +10,7 @@ import {
 } from "react-icons/fi";
 
 export default async function AdminDashboardRootPage() {
-  // 1. Fetch Aggregated Metrics & Sample Data parallelized from Neon Postgres
+  // 1. Fetch Aggregated Metrics & Sample Data parallelized from PostgreSQL
   const [
     usersCountResult,
     productsCountResult,
@@ -21,11 +21,7 @@ export default async function AdminDashboardRootPage() {
     db.select({ count: sql<number>`count(*)` }).from(user),
     db.select({ count: sql<number>`count(*)` }).from(product),
     db.select({ count: sql<number>`count(*)` }).from(order),
-    db
-      .select()
-      .from(order)
-      .orderBy(sql`created_at desc`)
-      .limit(3),
+    db.select().from(order).orderBy(desc(order.createdAt)).limit(3),
     db.select().from(product).orderBy(product.stock).limit(3), // Low stock spotlight
   ]);
 

@@ -1,20 +1,20 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
   output: "standalone",
+  experimental: {
+    serverActions: {
+      bodySizeLimit: "6mb",
+    },
+  },
   images: {
     remotePatterns: [
       {
         protocol: "https",
         hostname: "images.unsplash.com",
       },
-      {
-        protocol: "https",
-        hostname: "*.chbkn.run",
-      },
     ],
-    // 🚨 THIS IS THE FIX: Stops Next.js from throwing an error over private/local network routing blocks
+    // Allows images from local/self-hosted S3 (RustFS) endpoints without private-IP Next/Image rejections
     unoptimized: true,
   },
 };

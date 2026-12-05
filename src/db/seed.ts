@@ -1,12 +1,93 @@
+import {
+  DeleteObjectCommand,
+  ListObjectsV2Command,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { hashPassword } from "better-auth/crypto";
 import { drizzle } from "drizzle-orm/postgres-js";
+import fs from "node:fs/promises";
+import path from "node:path";
 import postgres from "postgres";
 import * as schema from "./schema";
-import { hashPassword } from "better-auth/crypto";
 
 const connectionString = process.env.DATABASE_URL;
 
 if (!connectionString) {
   throw new Error("DATABASE_URL is not set in environment variables.");
+}
+
+const s3Endpoint = process.env.S3_INTERNAL_ENDPOINT || process.env.S3_ENDPOINT;
+const s3AccessKey = process.env.S3_ACCESS_KEY;
+const s3SecretKey = process.env.S3_SECRET_KEY;
+const s3Bucket = process.env.S3_BUCKET_NAME || "perfumes";
+
+if (!s3Endpoint || !s3AccessKey || !s3SecretKey) {
+  throw new Error(
+    "S3 configuration is incomplete. Set S3_ENDPOINT (or S3_INTERNAL_ENDPOINT), S3_ACCESS_KEY, and S3_SECRET_KEY before seeding.",
+  );
+}
+
+const s3Client = new S3Client({
+  endpoint: s3Endpoint,
+  region: "us-east-1",
+  credentials: {
+    accessKeyId: s3AccessKey,
+    secretAccessKey: s3SecretKey,
+  },
+  forcePathStyle: true,
+});
+
+const MIME_BY_EXT: Record<string, string> = {
+  ".avif": "image/avif",
+  ".webp": "image/webp",
+  ".jpg": "image/jpeg",
+  ".jpeg": "image/jpeg",
+  ".png": "image/png",
+};
+
+async function cleanupStaleSeedImages(keepKeys: Set<string>): Promise<void> {
+  const listed = await s3Client.send(
+    new ListObjectsV2Command({
+      Bucket: s3Bucket,
+      Prefix: "seed/",
+    }),
+  );
+
+  const staleKeys = (listed.Contents ?? [])
+    .map((obj) => obj.Key)
+    .filter((key): key is string => Boolean(key))
+    .filter((key) => !keepKeys.has(key));
+
+  await Promise.all(
+    staleKeys.map((key) =>
+      s3Client.send(
+        new DeleteObjectCommand({
+          Bucket: s3Bucket,
+          Key: key,
+        }),
+      ),
+    ),
+  );
+}
+
+async function uploadSeedImage(filename: string): Promise<string> {
+  const filePath = path.join(process.cwd(), "public", "seed", filename);
+  const body = await fs.readFile(filePath);
+  const ext = path.extname(filename).toLowerCase();
+  const contentType = MIME_BY_EXT[ext] ?? "application/octet-stream";
+  const key = `seed/${filename}`;
+
+  await s3Client.send(
+    new PutObjectCommand({
+      Bucket: s3Bucket,
+      Key: key,
+      Body: body,
+      ContentType: contentType,
+    }),
+  );
+
+  return key;
 }
 
 const client = postgres(connectionString, { max: 1 });
@@ -38,8 +119,7 @@ async function main() {
         name: "عرشیا عبدوس",
         email: "admin@example.com",
         emailVerified: true,
-        image:
-          "https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400",
+        image: null,
         role: "admin",
       },
       {
@@ -47,8 +127,7 @@ async function main() {
         name: "سارا راد",
         email: "sara@example.com",
         emailVerified: true,
-        image:
-          "https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400",
+        image: null,
         role: "user",
       },
       {
@@ -56,8 +135,7 @@ async function main() {
         name: "کیان مرادی",
         email: "kian@example.com",
         emailVerified: false,
-        image:
-          "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400",
+        image: null,
         role: "user",
       },
       {
@@ -65,8 +143,7 @@ async function main() {
         name: "النا رستمی",
         email: "elena@example.com",
         emailVerified: true,
-        image:
-          "https://images.unsplash.com/photo-1438761681033-6461ffad8d80?w=400",
+        image: null,
         role: "user",
       },
       {
@@ -74,8 +151,7 @@ async function main() {
         name: "نوید تهرانی",
         email: "navid@example.com",
         emailVerified: false,
-        image:
-          "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400",
+        image: null,
         role: "user",
       },
       {
@@ -83,8 +159,7 @@ async function main() {
         name: "ماهان صفری",
         email: "mahan@example.com",
         emailVerified: true,
-        image:
-          "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400",
+        image: null,
         role: "user",
       },
       {
@@ -92,8 +167,7 @@ async function main() {
         name: "نگار هاشمی",
         email: "negar@example.com",
         emailVerified: true,
-        image:
-          "https://images.unsplash.com/photo-1531746020798-e6953c6e8e04?w=400",
+        image: null,
         role: "user",
       },
       {
@@ -101,8 +175,7 @@ async function main() {
         name: "رضا کریمی",
         email: "reza@example.com",
         emailVerified: false,
-        image:
-          "https://images.unsplash.com/photo-1519085360753-af0119f7cbe7?w=400",
+        image: null,
         role: "user",
       },
     ])
@@ -114,7 +187,7 @@ async function main() {
   await db.insert(schema.account).values(
     users.map((u, i) => ({
       id: `acc_0${i + 1}`,
-      accountId: u.email,
+      accountId: u.id,
       providerId: "credential",
       userId: u.id,
       password: hashedPassword,
@@ -143,7 +216,40 @@ async function main() {
     })),
   );
 
-  // 5. Seed Products (12 Luxury Persian Products)
+  // 5. Upload curated transparent-background PNG images to S3 (RustFS)
+  console.log("📦 Uploading curated perfume PNG images to S3...");
+  const seedFilenames = [
+    "creed-aventus.png",
+    "bleu-de-chanel-edp.png",
+    "tom-ford-ombre-leather.png",
+    "ysl-tuxedo.png",
+    "chanel-coco-mademoiselle-edp.png",
+    "parfums-de-marly-valaya.png",
+    "ysl-libre-edp.png",
+    "carolina-herrera-good-girl.png",
+    "shiseido-zen.png",
+  ] as const;
+
+  await cleanupStaleSeedImages(
+    new Set(seedFilenames.map((file) => `seed/${file}`)),
+  );
+
+  const uploadedKeys = await Promise.all(
+    seedFilenames.map((file) => uploadSeedImage(file)),
+  );
+  const [
+    aventusImg,
+    bleuImg,
+    ombreLeatherImg,
+    tuxedoImg,
+    cocoMademoiselleImg,
+    valayaImg,
+    libreImg,
+    goodGirlImg,
+    zenImg,
+  ] = uploadedKeys;
+
+  // 6. Seed Products (9 curated authentic luxury fragrances)
   console.log("🧴 Seeding products...");
   const products = await db
     .insert(schema.product)
@@ -152,198 +258,141 @@ async function main() {
         id: "prod_01",
         name: "Creed Aventus",
         description:
-          "شاهکاری بی‌بدیل با رایحه خنک و تلخ. ترکیبی قدرتمند از آناناس، چوب غان و مشک که نمادی از قدرت و موفقیت است.",
-        price: 18500000,
-        stock: 12,
+          "شاهکار افسانه‌ای خانه عطر کرید با شروعی پرانرژی از آناناس، ترنج، سیب سبز و انگور فرنگی سیاه. در قلب رایحه، دود اصیل چوب غان با نعناع هندی، رز و یاس درهم می‌آمیزد و بر پایه‌ای ماندگار از مشک، خزه بلوط، عنبر و وانیل قرار می‌گیرد.",
+        price: 19800000,
+        stock: 10,
         brand: "Creed",
         gender: "men",
         season: "all-season",
         volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1523293182086-7651a899d37f?w=800",
-        tags: "لوکس,خنک,تلخ,امضا",
+        image: aventusImg,
+        tags: "میوه‌ای,دودی,لوکس,چهارفصل,امضا",
         createdBy: users[0].id,
       },
       {
         id: "prod_02",
+        name: "Bleu de Chanel Eau de Parfum",
+        description:
+          "نسخه ادوپرفیوم بلو دو شنل؛ تفسیری عمیق‌تر و باوقارتر از رایحه چوبی-معطر مدرن. با طراوت گریپ‌فروت، لیمو، نعناع و فلفل صورتی آغاز می‌شود، در میانه با زنجبیل و جوز هندی گرما می‌گیرد و بر بستر چوب صندل، سدر، وتیور و بخور ماندگار می‌شود.",
+        price: 14200000,
+        stock: 14,
+        brand: "Chanel",
+        gender: "men",
+        season: "all-season",
+        volumeMl: 100,
+        image: bleuImg,
+        tags: "چوبی,معطر,مرکباتی,کلاسیک,رسمی",
+        createdBy: users[0].id,
+      },
+      {
+        id: "prod_03",
         name: "Tom Ford Ombré Leather",
         description:
-          "رایحه‌ای عمیق و تاریک از چرم خالص که با ظرافت‌های گل یاسمن و هل، حسی از جسارت و جذابیت مهارنشدنی را تداعی می‌کند.",
-        price: 12400000,
+          "رایحه‌ای بی‌پرده، تاریک و پرجذبه از چرم خالص که با تندی لطیف هل در نت آغازین جان می‌گیرد. یاس رازقی در قلب عطر ظرافتی غیرمنتظره می‌افزاید و ترکیب پچولی، کهربا و خزه سفید امضایی عمیق و شبانه می‌سازد.",
+        price: 13400000,
         stock: 8,
         brand: "Tom Ford",
         gender: "unisex",
         season: "winter",
         volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1594035910387-fea47794261f?w=800",
-        tags: "چرمی,گرم,تلخ,شبانه",
-        createdBy: users[0].id,
-      },
-      {
-        id: "prod_03",
-        name: "Bleu de Chanel Parfum",
-        description:
-          "عمیق‌ترین و ماندگارترین نسخه از خانواده بلو. ترکیبی از چوب صندل کالدونیای جدید و مرکبات که اوج وقار مردانه را به تصویر می‌کشد.",
-        price: 14200000,
-        stock: 15,
-        brand: "Chanel",
-        gender: "men",
-        season: "all-season",
-        volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?w=800",
-        tags: "چوبی,مرکباتی,کلاسیک,رسمی",
+        image: ombreLeatherImg,
+        tags: "چرمی,ادویه‌ای,گرم,شبانه,یونیسکس",
         createdBy: users[0].id,
       },
       {
         id: "prod_04",
-        name: "Baccarat Rouge 540 Extrait",
+        name: "YSL Tuxedo Sharp Patchouli",
         description:
-          "کیمیاگری بویایی کورکجان؛ سمفونی درخشانی از زعفران، یاس، عنبر و چوب سدر که روی پوست شما می‌رقصد و ردی فراموش‌نشدنی به جا می‌گذارد.",
-        price: 28000000,
-        stock: 5,
-        brand: "Maison Francis Kurkdjian",
+          "اثر برجسته از کلکسیون لوکس لو وستیر د پرفم ایو سن لوران؛ برداشتی شیک و آوانگارد از پچولی تیره و عنبر درخشان. تلفیق برگ بنفشه، ترنج، فلفل سیاه و رز دمشقی با پایه مخملی پچولی و وانیل بوربن، وقاری بی‌رقیب برای مجالس شبانه خلق می‌کند.",
+        price: 18500000,
+        stock: 6,
+        brand: "Yves Saint Laurent",
         gender: "unisex",
         season: "autumn",
-        volumeMl: 70,
-        image:
-          "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?w=800",
-        tags: "عنبر,شیرین,زعفران,نیش",
+        volumeMl: 125,
+        image: tuxedoImg,
+        tags: "پچولی,ادویه‌ای,چوبی,نیش,رسمی",
         createdBy: users[0].id,
       },
       {
         id: "prod_05",
-        name: "Dior Oud Ispahan",
+        name: "Chanel Coco Mademoiselle Eau de Parfum",
         description:
-          "سفری به کاخ‌های شرقی؛ تلفیقی باشکوه از عود قدرتمند و رز لطیف دمشقی که هویتی قاطع و در عین حال مخملی خلق می‌کند.",
-        price: 16500000,
-        stock: 10,
-        brand: "Christian Dior",
-        gender: "unisex",
-        season: "winter",
-        volumeMl: 125,
-        image:
-          "https://images.unsplash.com/photo-1547887537-6158d64c35b3?w=800",
-        tags: "عود,رز,شرقی,کالکشن‌خاص",
+          "نماد زنانگی آزاد و مدرن؛ رایحه‌ای درخشان از گروه شرقی-گلی. با طراوت پرتقال سیسیلی و ترنج گشوده می‌شود، به قلبی لطیف از رز ترکی و یاس می‌رسد و در پایان با نعناع هندی شفاف، مشک سفید، وتیور و وانیل ردی فراموش‌نشدنی به جا می‌گذارد.",
+        price: 13800000,
+        stock: 12,
+        brand: "Chanel",
+        gender: "women",
+        season: "spring",
+        volumeMl: 100,
+        image: cocoMademoiselleImg,
+        tags: "شرقی,گلی,مرکباتی,زنانه,کلاسیک",
         createdBy: users[0].id,
       },
       {
         id: "prod_06",
-        name: "Xerjoff Naxos",
+        name: "Parfums de Marly Valaya",
         description:
-          "ادای احترامی به سیسیل؛ ترکیبی مست‌کننده از تنباکوی مرغوب، عسل، وانیل و مرکبات ایتالیایی که حسی از ثروت و اصالت را منتقل می‌کند.",
-        price: 15900000,
+          "رایحه‌ای شفاف، ابریشمی و مدرن از خانه نیش پرفیومز د مارلی که حس لطافت کتان سفید روی پوست را تداعی می‌کند. ترکیبی ظریف از هلو سفید، ماندارین، آلدهید و شکوفه پرتقال در بستری تمیز و ماندگار از مشک، آمبروکسان و وانیل.",
+        price: 17900000,
         stock: 7,
-        brand: "Xerjoff",
-        gender: "unisex",
-        season: "autumn",
-        volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1615397323281-22fb1b835e7d?w=800",
-        tags: "تنباکویی,عسل,شیرین,ایتالیایی",
+        brand: "Parfums de Marly",
+        gender: "women",
+        season: "spring",
+        volumeMl: 75,
+        image: valayaImg,
+        tags: "مشکی,گلی,خنک,لطیف,نیش",
         createdBy: users[0].id,
       },
       {
         id: "prod_07",
-        name: "Amouage Interlude Man",
+        name: "YSL Libre Eau de Parfum",
         description:
-          "شاهکار دودی و بالزامیک؛ تضادی زیبا میان نت‌های پونه کوهی، کندر و چرم که در نهایت به آرامشی عمیق در قلب آشوب می‌رسد.",
-        price: 17800000,
-        stock: 6,
-        brand: "Amouage",
-        gender: "men",
-        season: "winter",
-        volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1595425970377-c9703c486578?w=800",
-        tags: "دودی,ادویه‌ای,سنگین,پادشاه",
+          "تلفیقی جسورانه میان اسطوخودوس معطر فرانسوی و شکوفه پرتقال گرم مراکشی که مرزهای کلاسیک عطرسازی زنانه را بازتعریف می‌کند. با حضور ماندارین و انگور فرنگی سیاه در ابتدا و وانیل ماداگاسکار و عنبر در نت پایانی.",
+        price: 11800000,
+        stock: 15,
+        brand: "Yves Saint Laurent",
+        gender: "women",
+        season: "all-season",
+        volumeMl: 90,
+        image: libreImg,
+        tags: "فوژه,اسطوخودوس,شکوفه‌پرتقال,وانیل,مدرن",
         createdBy: users[0].id,
       },
       {
         id: "prod_08",
-        name: "Kilian Angels' Share",
+        name: "Carolina Herrera Good Girl",
         description:
-          "جامی لبریز از کنیاک اعلا، دارچین و پرالین. رایحه‌ای به شدت جذاب و اغواگر که گرمای یک شب زمستانی را به آغوش شما می‌آورد.",
-        price: 13500000,
-        stock: 14,
-        brand: "Kilian",
-        gender: "unisex",
+          "تضادی اغواگر میان روشنایی و تاریکی در بطری نمادین کفش پاشنه‌بلند. با بادام و قهوه آغاز می‌شود، با شکوه گل مریم و یاس رازقی اوج می‌گیرد و در بستری گرم از دانه تونکا، کاکائو، پرالین و وانیل فرود می‌آید.",
+        price: 9600000,
+        stock: 11,
+        brand: "Carolina Herrera",
+        gender: "women",
         season: "winter",
-        volumeMl: 50,
-        image:
-          "https://images.unsplash.com/photo-1629198728070-80d227282b8a?w=800",
-        tags: "گورماند,کنیاک,دارچین,گرم",
+        volumeMl: 80,
+        image: goodGirlImg,
+        tags: "گورماند,شیرین,شبانه,دانه‌تونکا,جذاب",
         createdBy: users[0].id,
       },
       {
         id: "prod_09",
-        name: "Parfums de Marly Layton",
+        name: "Shiseido Zen",
         description:
-          "هارمونی بی‌نظیر سیب، وانیل و هل در بستری از چوب‌های گران‌بها. عطری که همزمان کلاسیک، مدرن، فرش و به شدت باکلاس است.",
-        price: 14900000,
-        stock: 11,
-        brand: "Parfums de Marly",
-        gender: "men",
-        season: "all-season",
-        volumeMl: 125,
-        image:
-          "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?w=800",
-        tags: "سیب,وانیل,جذاب,همه‌پسند",
-        createdBy: users[0].id,
-      },
-      {
-        id: "prod_10",
-        name: "Marc-Antoine Barrois Ganymede",
-        description:
-          "عطری از آینده؛ ترکیبی شفاف، مینیمال و فضایی از زعفران، ماندارین و جیر که قواعد عطرسازی مدرن را از نو تعریف می‌کند.",
-        price: 11200000,
-        stock: 9,
-        brand: "Marc-Antoine Barrois",
-        gender: "unisex",
+          "رایحه‌ای متوازن و سرشار از آرامش که طراوت میوه‌ای-مرکباتی را با لطافت چوب‌های سفید پیوند می‌دهد. ترکیب گریپ‌فروت، آناناس و ترنج در کنار فریزیا، نیلوفر آبی و زنبق، بر پایه‌ای ملایم از سدر، نعناع هندی و مشک.",
+        price: 7800000,
+        stock: 16,
+        brand: "Shiseido",
+        gender: "women",
         season: "spring",
         volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1616401784845-180882ba9ba8?w=800",
-        tags: "مینیمال,معدنی,مدرن,فضایی",
-        createdBy: users[0].id,
-      },
-      {
-        id: "prod_11",
-        name: "Le Labo Santal 33",
-        description:
-          "رایحه‌ای آیکونیک از چوب صندل استرالیایی، پاپیروس و چرم که حس آزادی در دشت‌های پهناور غرب آمریکا را تداعی می‌کند.",
-        price: 16900000,
-        stock: 4,
-        brand: "Le Labo",
-        gender: "unisex",
-        season: "autumn",
-        volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1547887537-6158d64c35b3?w=800",
-        tags: "چوب‌صندل,پودری,خاص,هنری",
-        createdBy: users[0].id,
-      },
-      {
-        id: "prod_12",
-        name: "Roja Parfums Elysium",
-        description:
-          "نهایت کمال در یک عطر خنک. انفجاری از گریپ‌فروت، لیمو و خس‌خس در بالاترین سطح خلوص که حس حضور در بهشت را القا می‌کند.",
-        price: 22000000,
-        stock: 3,
-        brand: "Roja Parfums",
-        gender: "men",
-        season: "summer",
-        volumeMl: 100,
-        image:
-          "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?w=800",
-        tags: "خنک,سیتروسی,رواتی,گران‌قیمت",
+        image: zenImg,
+        tags: "گلی,چوبی,مشک,آرامش‌بخش,روزانه",
         createdBy: users[0].id,
       },
     ])
     .returning();
 
-  // 6. Seed Cart Items (12 records)
+  // 7. Seed Cart Items
   console.log("🛒 Seeding cart items...");
   await db.insert(schema.cartItem).values([
     {
@@ -355,13 +404,13 @@ async function main() {
     {
       id: "cart_02",
       userId: users[1].id,
-      productId: products[1].id,
-      quantity: 2,
+      productId: products[4].id,
+      quantity: 1,
     },
     {
       id: "cart_03",
       userId: users[2].id,
-      productId: products[2].id,
+      productId: products[1].id,
       quantity: 1,
     },
     {
@@ -373,8 +422,8 @@ async function main() {
     {
       id: "cart_05",
       userId: users[4].id,
-      productId: products[4].id,
-      quantity: 3,
+      productId: products[2].id,
+      quantity: 2,
     },
     {
       id: "cart_06",
@@ -384,15 +433,15 @@ async function main() {
     },
     {
       id: "cart_07",
-      userId: users[5].id,
+      userId: users[6].id,
       productId: products[6].id,
       quantity: 1,
     },
     {
       id: "cart_08",
-      userId: users[6].id,
+      userId: users[7].id,
       productId: products[7].id,
-      quantity: 2,
+      quantity: 1,
     },
     {
       id: "cart_09",
@@ -400,44 +449,24 @@ async function main() {
       productId: products[8].id,
       quantity: 1,
     },
-    {
-      id: "cart_10",
-      userId: users[1].id,
-      productId: products[9].id,
-      quantity: 1,
-    },
-    {
-      id: "cart_11",
-      userId: users[2].id,
-      productId: products[10].id,
-      quantity: 1,
-    },
-    {
-      id: "cart_12",
-      userId: users[3].id,
-      productId: products[11].id,
-      quantity: 2,
-    },
   ]);
 
-  // 7. Seed Wishlist Items (12 records)
+  // 8. Seed Wishlist Items
   console.log("❤️ Seeding wishlist items...");
   await db.insert(schema.wishlistItem).values([
     { id: "wish_01", userId: users[1].id, productId: products[3].id },
-    { id: "wish_02", userId: users[1].id, productId: products[7].id },
+    { id: "wish_02", userId: users[1].id, productId: products[5].id },
     { id: "wish_03", userId: users[2].id, productId: products[0].id },
-    { id: "wish_04", userId: users[2].id, productId: products[1].id },
-    { id: "wish_05", userId: users[3].id, productId: products[11].id },
-    { id: "wish_06", userId: users[4].id, productId: products[5].id },
-    { id: "wish_07", userId: users[5].id, productId: products[8].id },
-    { id: "wish_08", userId: users[6].id, productId: products[4].id },
-    { id: "wish_09", userId: users[7].id, productId: products[6].id },
-    { id: "wish_10", userId: users[7].id, productId: products[9].id },
-    { id: "wish_11", userId: users[7].id, productId: products[2].id },
-    { id: "wish_12", userId: users[1].id, productId: products[10].id },
+    { id: "wish_04", userId: users[2].id, productId: products[2].id },
+    { id: "wish_05", userId: users[3].id, productId: products[4].id },
+    { id: "wish_06", userId: users[4].id, productId: products[6].id },
+    { id: "wish_07", userId: users[5].id, productId: products[0].id },
+    { id: "wish_08", userId: users[6].id, productId: products[7].id },
+    { id: "wish_09", userId: users[7].id, productId: products[1].id },
+    { id: "wish_10", userId: users[7].id, productId: products[8].id },
   ]);
 
-  // 8. Seed Orders & Order Items (8 orders, 12 historical items)
+  // 9. Seed Orders & Order Items (8 orders, 10 historical items matching real product prices)
   console.log("📦 Seeding orders & historical items...");
   const orders = await db
     .insert(schema.order)
@@ -445,7 +474,7 @@ async function main() {
       {
         id: "ord_1001",
         userId: users[1].id,
-        total: 18500000,
+        total: products[0].price,
         status: "delivered",
         customerName: "سارا راد",
         customerPhone: "09121112233",
@@ -458,7 +487,7 @@ async function main() {
       {
         id: "ord_1002",
         userId: users[2].id,
-        total: 26600000,
+        total: products[2].price + products[1].price,
         status: "processing",
         customerName: "کیان مرادی",
         customerPhone: "09352223344",
@@ -471,7 +500,7 @@ async function main() {
       {
         id: "ord_1003",
         userId: users[3].id,
-        total: 28000000,
+        total: products[3].price,
         status: "shipped",
         customerName: "النا رستمی",
         customerPhone: "09173334455",
@@ -483,7 +512,7 @@ async function main() {
       {
         id: "ord_1004",
         userId: users[4].id,
-        total: 16500000,
+        total: products[4].price,
         status: "processing",
         customerName: "نوید تهرانی",
         customerPhone: "09124445566",
@@ -495,7 +524,7 @@ async function main() {
       {
         id: "ord_1005",
         userId: users[5].id,
-        total: 33700000,
+        total: products[5].price + products[6].price,
         status: "delivered",
         customerName: "ماهان صفری",
         customerPhone: "09195556677",
@@ -507,7 +536,7 @@ async function main() {
       {
         id: "ord_1006",
         userId: users[6].id,
-        total: 13500000,
+        total: products[7].price,
         status: "cancelled",
         customerName: "نگار هاشمی",
         customerPhone: "09126667788",
@@ -519,7 +548,7 @@ async function main() {
       {
         id: "ord_1007",
         userId: users[7].id,
-        total: 11200000,
+        total: products[8].price,
         status: "shipped",
         customerName: "رضا کریمی",
         customerPhone: "09367778899",
@@ -531,7 +560,7 @@ async function main() {
       {
         id: "ord_1008",
         userId: users[1].id,
-        total: 12400000,
+        total: products[2].price,
         status: "delivered",
         customerName: "سارا راد",
         customerPhone: "09121112233",
@@ -547,10 +576,10 @@ async function main() {
   await db.insert(schema.orderItem).values([
     {
       id: "oit_01",
-      orderId: orders[0].id, // 18.5M total
-      productId: products[0].id, // Aventus
+      orderId: orders[0].id,
+      productId: products[0].id,
       quantity: 1,
-      priceAtPurchase: 18500000,
+      priceAtPurchase: products[0].price,
       snapshotName: products[0].name,
       snapshotBrand: products[0].brand,
       snapshotImage: products[0].image,
@@ -558,32 +587,32 @@ async function main() {
     },
     {
       id: "oit_02",
-      orderId: orders[1].id, // 26.6M total
-      productId: products[1].id, // Ombre Leather
+      orderId: orders[1].id,
+      productId: products[2].id,
       quantity: 1,
-      priceAtPurchase: 12400000,
-      snapshotName: products[1].name,
-      snapshotBrand: products[1].brand,
-      snapshotImage: products[1].image,
-      snapshotVolumeMl: products[1].volumeMl,
-    },
-    {
-      id: "oit_03",
-      orderId: orders[1].id, // 26.6M total
-      productId: products[2].id, // Bleu de Chanel
-      quantity: 1,
-      priceAtPurchase: 14200000,
+      priceAtPurchase: products[2].price,
       snapshotName: products[2].name,
       snapshotBrand: products[2].brand,
       snapshotImage: products[2].image,
       snapshotVolumeMl: products[2].volumeMl,
     },
     {
-      id: "oit_04",
-      orderId: orders[2].id, // 28M total
-      productId: products[3].id, // Baccarat
+      id: "oit_03",
+      orderId: orders[1].id,
+      productId: products[1].id,
       quantity: 1,
-      priceAtPurchase: 28000000,
+      priceAtPurchase: products[1].price,
+      snapshotName: products[1].name,
+      snapshotBrand: products[1].brand,
+      snapshotImage: products[1].image,
+      snapshotVolumeMl: products[1].volumeMl,
+    },
+    {
+      id: "oit_04",
+      orderId: orders[2].id,
+      productId: products[3].id,
+      quantity: 1,
+      priceAtPurchase: products[3].price,
       snapshotName: products[3].name,
       snapshotBrand: products[3].brand,
       snapshotImage: products[3].image,
@@ -591,10 +620,10 @@ async function main() {
     },
     {
       id: "oit_05",
-      orderId: orders[3].id, // 16.5M total
-      productId: products[4].id, // Oud Ispahan
+      orderId: orders[3].id,
+      productId: products[4].id,
       quantity: 1,
-      priceAtPurchase: 16500000,
+      priceAtPurchase: products[4].price,
       snapshotName: products[4].name,
       snapshotBrand: products[4].brand,
       snapshotImage: products[4].image,
@@ -602,10 +631,10 @@ async function main() {
     },
     {
       id: "oit_06",
-      orderId: orders[4].id, // 33.7M total
-      productId: products[5].id, // Naxos
+      orderId: orders[4].id,
+      productId: products[5].id,
       quantity: 1,
-      priceAtPurchase: 15900000,
+      priceAtPurchase: products[5].price,
       snapshotName: products[5].name,
       snapshotBrand: products[5].brand,
       snapshotImage: products[5].image,
@@ -613,10 +642,10 @@ async function main() {
     },
     {
       id: "oit_07",
-      orderId: orders[4].id, // 33.7M total
-      productId: products[6].id, // Interlude
+      orderId: orders[4].id,
+      productId: products[6].id,
       quantity: 1,
-      priceAtPurchase: 17800000,
+      priceAtPurchase: products[6].price,
       snapshotName: products[6].name,
       snapshotBrand: products[6].brand,
       snapshotImage: products[6].image,
@@ -624,10 +653,10 @@ async function main() {
     },
     {
       id: "oit_08",
-      orderId: orders[5].id, // 13.5M total
-      productId: products[7].id, // Angels Share
+      orderId: orders[5].id,
+      productId: products[7].id,
       quantity: 1,
-      priceAtPurchase: 13500000,
+      priceAtPurchase: products[7].price,
       snapshotName: products[7].name,
       snapshotBrand: products[7].brand,
       snapshotImage: products[7].image,
@@ -635,87 +664,82 @@ async function main() {
     },
     {
       id: "oit_09",
-      orderId: orders[6].id, // 11.2M total
-      productId: products[9].id, // Ganymede
+      orderId: orders[6].id,
+      productId: products[8].id,
       quantity: 1,
-      priceAtPurchase: 11200000,
-      snapshotName: products[9].name,
-      snapshotBrand: products[9].brand,
-      snapshotImage: products[9].image,
-      snapshotVolumeMl: products[9].volumeMl,
+      priceAtPurchase: products[8].price,
+      snapshotName: products[8].name,
+      snapshotBrand: products[8].brand,
+      snapshotImage: products[8].image,
+      snapshotVolumeMl: products[8].volumeMl,
     },
     {
       id: "oit_10",
-      orderId: orders[7].id, // 12.4M total
-      productId: products[1].id, // Ombre Leather again
+      orderId: orders[7].id,
+      productId: products[2].id,
       quantity: 1,
-      priceAtPurchase: 12400000,
-      snapshotName: products[1].name,
-      snapshotBrand: products[1].brand,
-      snapshotImage: products[1].image,
-      snapshotVolumeMl: products[1].volumeMl,
+      priceAtPurchase: products[2].price,
+      snapshotName: products[2].name,
+      snapshotBrand: products[2].brand,
+      snapshotImage: products[2].image,
+      snapshotVolumeMl: products[2].volumeMl,
     },
   ]);
 
-  // 9. Seed Slider Items (6 records)
+  // 10. Seed Slider Items (6 curated records aligned with S3 images)
   console.log("🖼️ Seeding banner sliders...");
   await db.insert(schema.sliderItem).values([
     {
       id: "sld_01",
       productId: products[0].id,
       text: "اونتوس؛ پادشاه بلامنازع روایح نیش در خانه رویال",
-      image:
-        "https://images.unsplash.com/photo-1523293182086-7651a899d37f?w=1200",
+      image: aventusImg,
       order: 1,
       active: true,
     },
     {
       id: "sld_02",
-      productId: products[4].id,
-      text: "عود اصفهان؛ اصالت شرقی با امضای دیور",
-      image: "https://images.unsplash.com/photo-1547887537-6158d64c35b3?w=1200",
+      productId: products[3].id,
+      text: "تاکسیدو ایو سن لوران؛ وقار پچولی و عنبر در شب‌های رسمی",
+      image: tuxedoImg,
       order: 2,
       active: true,
     },
     {
       id: "sld_03",
-      productId: products[1].id,
-      text: "امبره لدر؛ نهایت جسارت در یک شاهکار چرمی",
-      image:
-        "https://images.unsplash.com/photo-1594035910387-fea47794261f?w=1200",
+      productId: products[2].id,
+      text: "امبره لدر تام فورد؛ نهایت جسارت در یک شاهکار چرمی",
+      image: ombreLeatherImg,
       order: 3,
       active: true,
     },
     {
       id: "sld_04",
-      productId: products[3].id,
-      text: "باکارات روژ؛ درخشش زعفران و عنبر روی پوست",
-      image:
-        "https://images.unsplash.com/photo-1592945403244-b3fbafd7f539?w=1200",
+      productId: products[5].id,
+      text: "والایا د مارلی؛ لطافت مشک سفید و شکوفه پرتقال",
+      image: valayaImg,
       order: 4,
       active: true,
     },
     {
       id: "sld_05",
-      productId: products[2].id,
-      text: "بلو شنل؛ وقار و کلاسیکِ مدرن",
-      image:
-        "https://images.unsplash.com/photo-1588405748880-12d1d2a59f75?w=1200",
+      productId: products[1].id,
+      text: "بلو دو شنل؛ تعادل چوب صندل و مرکبات برای استایل مدرن",
+      image: bleuImg,
       order: 5,
       active: true,
     },
     {
       id: "sld_06",
-      productId: products[7].id,
-      text: "آنجلز شیر؛ جامی گرم برای شب‌های سرد",
-      image:
-        "https://images.unsplash.com/photo-1629198728070-80d227282b8a?w=1200",
+      productId: products[4].id,
+      text: "کوکو مادمازل؛ شکوه کلاسیک رز، یاس و نعناع هندی",
+      image: cocoMademoiselleImg,
       order: 6,
       active: false,
     },
   ]);
 
-  console.log("✅ Seeding completed successfully with expanded Persian data!");
+  console.log("✅ Seeding completed successfully with curated products and S3 images!");
   await client.end();
   process.exit(0);
 }

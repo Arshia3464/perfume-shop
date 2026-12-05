@@ -14,6 +14,13 @@ import Link from "next/link";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
+export type SpotlightProduct = {
+  id: string;
+  name: string;
+  brand: string;
+  image: string | null;
+};
+
 type Collection = {
   id: string;
   label: string;
@@ -32,41 +39,41 @@ type Feature = {
   body: string;
 };
 
-// ─── Humanized Editorial Mock Data (House of Royal) ──────────────────────────
+// ─── Editorial Collections (aligned with public/main1..main3 visuals) ─────────
 
 const COLLECTIONS: Collection[] = [
   {
     id: "c1",
     label: "مجموعه اول",
-    title: "اصالت شرق",
+    title: "شکوه زنانه و گلی",
     description:
-      "ترکیب‌هایی عمیق بر پایه عود طبیعی، رایحه چرم و صمغ‌های گران‌بها که با حرارت پوست به آرامی جان می‌گیرند.",
+      "روایحی درخشان و ظریف با محوریت رز دمشقی، شکوفه پرتقال و کهربای لطیف؛ طراحی‌شده برای حضور ماندگار در لحظات خاص.",
     image: "/main1.avif",
-    accent: "bg-amber-950/60 border-amber-500/30 text-amber-200",
-    tag: "نسخه‌های کلکسیونی",
-    href: "/products?season=winter",
+    accent: "bg-rose-950/60 border-rose-500/30 text-rose-200",
+    tag: "کلکسیون زنانه",
+    href: "/products?gender=women",
   },
   {
     id: "c2",
     label: "مجموعه دوم",
-    title: "شکوفه‌های گراس",
+    title: "بهار و طراوت کلاسیک",
     description:
-      "روایحی ظریف و باوقار از تقطیر گل‌های مزارع انحصاری فرانسه؛ سمفونی هماهنگی از یاس، رز دمشقی و بهارنارنج.",
+      "شاهکارهای اصیل فرانسوی و مرکباتی-گلی مناسب فصول معتدل؛ لطافت یاس، وانیل سفید و نت‌های پودری باوقار.",
     image: "/main2.avif",
-    accent: "bg-rose-950/60 border-rose-500/30 text-rose-200",
-    tag: "جدیدترین‌ها",
+    accent: "bg-amber-950/60 border-amber-500/30 text-amber-200",
+    tag: "بهاره و کلاسیک",
     href: "/products?season=spring",
   },
   {
     id: "c3",
     label: "مجموعه سوم",
-    title: "مینی‌مالیسم سرد",
+    title: "چوبی، خنک و مدرن",
     description:
-      "رایحه‌ای ترد و مدرن حاصل ترکیب صنوبر کوهستانی، خس‌خس مرطوب و نوت‌های اوزونیک برای سلیقه‌های خاص.",
+      "ترکیب‌های مقتدر و شفاف از چوب صندل، مرکبات و رایحه‌های اوزونیک برای استفاده روزانه و مجالس رسمی.",
     image: "/main3.avif",
     accent: "bg-emerald-950/60 border-emerald-500/30 text-emerald-200",
-    tag: "تعداد محدود",
-    href: "/products?gender=unisex",
+    tag: "کلکسیون مردانه",
+    href: "/products?gender=men",
   },
 ];
 
@@ -201,13 +208,20 @@ function CollectionCard({ item, index }: { item: Collection; index: number }) {
 // ─── Main Section ──────────────────────────────────────────────────────────────
 
 export default function FeaturedSection({
-  spotlightProductId,
+  spotlightProduct,
 }: {
-  spotlightProductId?: string | null;
+  spotlightProduct?: SpotlightProduct | null;
 }) {
   const formattedBrandCount = (200).toLocaleString("fa-IR");
   const formattedClientCount = (5000).toLocaleString("fa-IR");
   const formattedSatisfactionCount = (98).toLocaleString("fa-IR");
+
+  const spotlightImage = spotlightProduct?.image || "/main1.avif";
+  const spotlightName = spotlightProduct?.name || "کلکسیون ویژه رویال";
+  const spotlightBrand = spotlightProduct?.brand || "House of Royal";
+  const spotlightHref = spotlightProduct
+    ? `/products/${spotlightProduct.id}`
+    : "/products";
 
   return (
     <div
@@ -272,7 +286,7 @@ export default function FeaturedSection({
         </motion.div>
       </div>
 
-      {/* ── 3. CURATORIAL ACCORDION SPOTLIGHT ──────────────────────────────── */}
+      {/* ── 3. CURATORIAL SPOTLIGHT ───────────────────────────────────────── */}
       <section className="py-12 md:py-24 max-w-7xl container mx-auto px-4">
         <div className="grid items-center gap-10 lg:grid-cols-12">
           {/* Image Stage Container Frame */}
@@ -284,13 +298,15 @@ export default function FeaturedSection({
               ۰۱
             </span>
 
-            <div className="relative overflow-hidden rounded-3xl bg-secondary/20 border border-secondary/60 aspect-[4/5] w-full flex items-center justify-center shadow-xs z-10">
+            <div className="relative overflow-hidden rounded-3xl bg-secondary/20 border border-secondary/60 aspect-[4/5] w-full flex items-center justify-center shadow-xs z-10 p-6">
               <Image
-                src="/main4.avif"
-                alt="Oud Ispahan Spotlight"
+                src={spotlightImage}
+                alt={spotlightName}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
-                className="object-cover"
+                className={
+                  spotlightProduct?.image ? "object-contain p-6 pb-20" : "object-cover"
+                }
               />
 
               <div className="absolute bottom-4 right-4 left-4 rounded-2xl border border-secondary/40 bg-background/90 backdrop-blur-md p-4 flex items-center justify-between z-20 shadow-lg">
@@ -298,16 +314,18 @@ export default function FeaturedSection({
                   <span className="text-[9px] text-accent font-bold uppercase block mb-0.5">
                     انتخاب منتخب خانه رویال
                   </span>
-                  <p className="font-bold text-sm text-primary">Oud Ispahan</p>
+                  <p className="font-bold text-sm text-primary">
+                    {spotlightName}
+                  </p>
                   <p className="text-[10px] text-neutral-400 font-medium">
-                    Christian Dior
+                    {spotlightBrand}
                   </p>
                 </div>
                 <Link
-                  href={spotlightProductId ? `/products/${spotlightProductId}` : "/products"}
+                  href={spotlightHref}
                   className="rounded-full bg-primary px-4 py-2 text-[10px] text-background font-bold transition hover:opacity-90"
                 >
-                  تهیه دست‌ریز
+                  مشاهده محصول
                 </Link>
               </div>
             </div>

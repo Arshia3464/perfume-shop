@@ -61,11 +61,13 @@ export default function SlidersClient({
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<SliderFormState>(defaultForm);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const router = useRouter();
 
   function resetForm() {
     setForm(defaultForm);
+    setErrorMsg(null);
   }
 
   function openCreate() {
@@ -74,6 +76,7 @@ export default function SlidersClient({
   }
 
   function openEdit(slider: Slider) {
+    setErrorMsg(null);
     setEditing(slider);
     setForm({
       id: slider.id,
@@ -85,6 +88,7 @@ export default function SlidersClient({
   }
 
   async function handleCreate(file: File | null) {
+    setErrorMsg(null);
     setIsSubmitting(true);
     const fd = new FormData();
     fd.append("productId", form.productId);
@@ -95,17 +99,25 @@ export default function SlidersClient({
       fd.append("image", file);
     }
 
-    const res = await createSlider(fd);
-    setIsSubmitting(false);
-
-    if (res?.success !== false) {
-      setOpen(false);
-      resetForm();
-      router.refresh();
+    try {
+      const res = await createSlider(fd);
+      if (res?.success) {
+        setOpen(false);
+        resetForm();
+        router.refresh();
+      } else {
+        setErrorMsg(res?.error || "ثبت اسلایدر با خطا مواجه شد.");
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg("خطا در ارسال فرم به سرور.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   async function handleUpdate(file: File | null) {
+    setErrorMsg(null);
     setIsSubmitting(true);
     const fd = new FormData();
     fd.append("id", form.id);
@@ -119,21 +131,30 @@ export default function SlidersClient({
       fd.append("image", form.image);
     }
 
-    const res = await updateSlider(fd);
-    setIsSubmitting(false);
-
-    if (res?.success !== false) {
-      setEditing(null);
-      resetForm();
-      router.refresh();
+    try {
+      const res = await updateSlider(fd);
+      if (res?.success) {
+        setEditing(null);
+        resetForm();
+        router.refresh();
+      } else {
+        setErrorMsg(res?.error || "ویرایش اسلایدر با خطا مواجه شد.");
+      }
+    } catch (err) {
+      console.error(err);
+      setErrorMsg("خطا در ارسال تغییرات به سرور.");
+    } finally {
+      setIsSubmitting(false);
     }
   }
 
   async function handleDelete(id: string) {
     if (confirm("آیا از حذف این بنر اطمینان دارید؟")) {
       const res = await deleteSlider(id);
-      if (res?.success !== false) {
+      if (res?.success) {
         router.refresh();
+      } else if (res?.error) {
+        alert(res.error);
       }
     }
   }
@@ -162,7 +183,7 @@ export default function SlidersClient({
 
         <button
           onClick={openCreate}
-          className="flex items-center justify-center gap-2 self-start sm:self-center px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--primary)] text-sm font-medium hover:bg-[var(--accent)]/90 active:scale-[0.98] transition-all duration-300 shadow-sm"
+          className="flex items-center justify-center gap-2 self-start sm:self-center px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--primary)] text-sm font-medium hover:bg-[var(--accent)]/90 active:scale-[0.98] transition-all duration-300 shadow-sm cursor-pointer"
         >
           <FiPlus className="w-4 h-4" />
           <span>افزودن اسلاید جدید</span>
@@ -262,6 +283,7 @@ export default function SlidersClient({
               title="تنظیم بنر ویترین جدید"
               subtitle="یک عطر هدف متصل انتخاب کرده و گزاره بیانیه مد را وارد نمایید."
               isSubmitting={isSubmitting}
+              errorMsg={errorMsg}
             />
           </Modal>
         )}
@@ -282,6 +304,7 @@ export default function SlidersClient({
               title="اصلاح شناسنامه بنر ویترین"
               subtitle="جایگزینی تصاویر بوم آرشیو، اولویت چینش ردیف و متن نمایشی اسلاید."
               isSubmitting={isSubmitting}
+              errorMsg={errorMsg}
             />
           </Modal>
         )}
@@ -335,6 +358,7 @@ type SliderFormProps = {
   title: string;
   subtitle: string;
   isSubmitting: boolean;
+  errorMsg: string | null;
 };
 
 function SliderForm({
@@ -345,6 +369,7 @@ function SliderForm({
   title,
   subtitle,
   isSubmitting,
+  errorMsg,
 }: SliderFormProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
@@ -428,7 +453,7 @@ function SliderForm({
 
       {/* ROW PRIORITY PATTERN */}
       <div className="space-y-1">
-        <label className="text-[11px] text-[var(--foreground)]/50 font-light">
+        <label className="text-[11px] text-(--foreground)/50 font-light">
           اولویت ترتیب نمایش (عدد کوچکتر = اولویت بالاتر)
         </label>
         <input
@@ -452,9 +477,9 @@ function SliderForm({
             <span>بارگذاری بوم تصویر...</span>
             <input
               type="file"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/avif"
               onChange={handleImageChange}
-              className="hidden"
+              className="sr-only"
             />
           </label>
           {previewSrc && (
@@ -470,11 +495,17 @@ function SliderForm({
         </div>
       </div>
 
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+          {errorMsg}
+        </div>
+      )}
+
       {/* SUBMIT FORM CONTROL */}
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full mt-2 bg-foreground text-background py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+        className="w-full mt-2 bg-foreground text-background py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
       >
         <FiCheck className="w-4 h-4" />
         <span>

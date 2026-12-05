@@ -29,6 +29,14 @@ type Product = {
   updatedAt?: string | null;
 };
 
+const SEASON_CHOICES = [
+  { id: "spring", label: "بهار" },
+  { id: "summer", label: "تابستان" },
+  { id: "autumn", label: "پاییز" },
+  { id: "winter", label: "زمستان" },
+  { id: "all-season", label: "چهارفصل" },
+] as const;
+
 export default function ProductsClient({
   initialProducts,
 }: {
@@ -67,7 +75,7 @@ export default function ProductsClient({
 
         <button
           onClick={() => setAddOpen(true)}
-          className="flex items-center justify-center gap-2 self-start sm:self-center px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--primary)] text-sm font-medium hover:bg-[var(--accent)]/90 active:scale-[0.98] transition-all duration-300 shadow-sm"
+          className="flex items-center justify-center gap-2 self-start sm:self-center px-5 py-2.5 rounded-xl bg-[var(--accent)] text-[var(--primary)] text-sm font-medium hover:bg-[var(--accent)]/90 active:scale-[0.98] transition-all duration-300 shadow-sm cursor-pointer"
         >
           <FiPlus className="w-4 h-4" />
           <span>افزودن عطر جدید</span>
@@ -237,6 +245,7 @@ function AddProductForm({
   const [season, setSeason] = useState("spring");
   const [preview, setPreview] = useState<string>("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -247,18 +256,24 @@ function AddProductForm({
   return (
     <form
       action={async (formData) => {
+        setErrorMsg(null);
         setIsSubmitting(true);
-        formData.append("gender", gender);
-        formData.append("season", season);
+        formData.set("gender", gender);
+        formData.set("season", season);
 
-        const res = await createProduct(formData);
-        setIsSubmitting(false);
-
-        if (res?.success) {
-          onClose();
-          onSuccess();
-        } else if (res?.error) {
-          alert(res.error);
+        try {
+          const res = await createProduct(formData);
+          if (res?.success) {
+            onClose();
+            onSuccess();
+          } else {
+            setErrorMsg(res?.error || "ثبت محصول با خطا مواجه شد.");
+          }
+        } catch (err) {
+          console.error(err);
+          setErrorMsg("خطا در ارسال فرم به سرور (احتمالاً حجم تصویر بیش از حد مجاز است).");
+        } finally {
+          setIsSubmitting(false);
         }
       }}
       className="space-y-4 text-right"
@@ -290,8 +305,9 @@ function AddProductForm({
         </label>
         <textarea
           required
+          minLength={5}
           name="description"
-          placeholder="بیانیه حسی رایحه، ساختار نت‌ها و هویت بویایی عطر..."
+          placeholder="بیانیه حسی رایحه، ساختار نت‌ها و هویت بویایی عطر (حداقل ۵ کاراکتر)..."
           className="w-full bg-[var(--secondary)]/10 border border-[var(--accent)]/20 rounded-xl px-3 py-2 text-sm outline-none focus:border-[var(--accent)] min-h-24 max-h-40 text-[var(--foreground)] font-light resize-y"
         />
       </div>
@@ -303,6 +319,7 @@ function AddProductForm({
           </label>
           <input
             required
+            min={1}
             type="number"
             name="price"
             placeholder="قیمت رقم خام"
@@ -315,6 +332,7 @@ function AddProductForm({
           </label>
           <input
             required
+            min={0}
             type="number"
             name="stock"
             placeholder="تعداد عددی"
@@ -341,9 +359,10 @@ function AddProductForm({
           </label>
           <input
             required
+            min={1}
             type="number"
             name="volumeMl"
-            placeholder="مانند: ۱۰۰"
+            placeholder="مانند: 100"
             className="w-full bg-[var(--secondary)]/10 border border-[var(--accent)]/20 rounded-xl px-3 py-2 text-sm outline-none focus:border-[var(--accent)] text-[var(--foreground)] font-light"
           />
         </div>
@@ -379,13 +398,8 @@ function AddProductForm({
         <label className="text-[11px] text-[var(--foreground)]/50 font-light">
           فصل بویایی توصیه شده
         </label>
-        <div className="grid grid-cols-4 gap-2">
-          {[
-            { id: "spring", label: "بهار" },
-            { id: "summer", label: "تابستان" },
-            { id: "autumn", label: "پاییز" },
-            { id: "winter", label: "زمستان" },
-          ].map((s) => (
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          {SEASON_CHOICES.map((s) => (
             <button
               type="button"
               key={s.id}
@@ -404,19 +418,18 @@ function AddProductForm({
 
       <div className="space-y-1.5">
         <label className="text-[11px] text-[var(--foreground)]/50 font-light">
-          تصویر آرشیوی محصول
+          تصویر آرشیوی محصول (اختیاری — حداکثر ۵ مگابایت)
         </label>
         <div className="flex items-center gap-4">
           <label className="flex items-center justify-center gap-2 px-4 py-2 border border-[var(--accent)]/30 rounded-xl bg-[var(--secondary)]/10 hover:bg-[var(--secondary)]/30 text-xs text-[var(--foreground)]/70 cursor-pointer transition-colors font-light">
             <FiUpload className="w-3.5 h-3.5" />
             <span>بارگذاری تصویر...</span>
             <input
-              required
               type="file"
               name="image"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/avif"
               onChange={handleImageChange}
-              className="hidden"
+              className="sr-only"
             />
           </label>
           {preview && (
@@ -432,10 +445,16 @@ function AddProductForm({
         </div>
       </div>
 
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+          {errorMsg}
+        </div>
+      )}
+
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full mt-2 bg-[var(--foreground)] text-[var(--background)] py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50"
+        className="w-full mt-2 bg-[var(--foreground)] text-[var(--background)] py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 cursor-pointer"
       >
         {isSubmitting ? "در حال ثبت اطلاعات..." : "ذخیره و ثبت نهایی عطر"}
       </button>
@@ -457,6 +476,7 @@ function EditProductForm({
   const [season, setSeason] = useState(product.season || "spring");
   const [preview, setPreview] = useState<string>(product.image || "");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -470,18 +490,24 @@ function EditProductForm({
   return (
     <form
       action={async (formData) => {
+        setErrorMsg(null);
         setIsSubmitting(true);
-        formData.append("gender", gender);
-        formData.append("season", season);
+        formData.set("gender", gender);
+        formData.set("season", season);
 
-        const res = await updateProduct(formData);
-        setIsSubmitting(false);
-
-        if (res?.success) {
-          onClose();
-          onSuccess();
-        } else if (res?.error) {
-          alert(res.error);
+        try {
+          const res = await updateProduct(formData);
+          if (res?.success) {
+            onClose();
+            onSuccess();
+          } else {
+            setErrorMsg(res?.error || "ویرایش محصول با خطا مواجه شد.");
+          }
+        } catch (err) {
+          console.error(err);
+          setErrorMsg("خطا در ارسال تغییرات به سرور.");
+        } finally {
+          setIsSubmitting(false);
         }
       }}
       className="space-y-4 text-right antialiased"
@@ -515,6 +541,7 @@ function EditProductForm({
         </label>
         <textarea
           required
+          minLength={5}
           name="description"
           defaultValue={product.description || ""}
           className="w-full bg-[var(--secondary)]/10 border border-[var(--accent)]/20 rounded-xl px-3 py-2 text-sm outline-none focus:border-[var(--accent)] min-h-24 max-h-40 text-[var(--foreground)] font-light resize-y"
@@ -528,6 +555,7 @@ function EditProductForm({
           </label>
           <input
             required
+            min={1}
             type="number"
             name="price"
             defaultValue={product.price}
@@ -540,6 +568,7 @@ function EditProductForm({
           </label>
           <input
             required
+            min={0}
             type="number"
             name="stock"
             defaultValue={product.stock}
@@ -566,6 +595,7 @@ function EditProductForm({
           </label>
           <input
             required
+            min={1}
             type="number"
             name="volumeMl"
             defaultValue={product.volumeMl || 100}
@@ -604,13 +634,8 @@ function EditProductForm({
         <label className="text-[11px] text-[var(--foreground)]/50 font-light">
           فصل بویایی توصیه شده
         </label>
-        <div className="grid grid-cols-4 gap-2">
-          {[
-            { id: "spring", label: "بهار" },
-            { id: "summer", label: "تابستان" },
-            { id: "autumn", label: "پاییز" },
-            { id: "winter", label: "زمستان" },
-          ].map((s) => (
+        <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
+          {SEASON_CHOICES.map((s) => (
             <button
               type="button"
               key={s.id}
@@ -638,9 +663,9 @@ function EditProductForm({
             <input
               type="file"
               name="image"
-              accept="image/*"
+              accept="image/jpeg,image/png,image/webp,image/avif"
               onChange={handleImageChange}
-              className="hidden"
+              className="sr-only"
             />
           </label>
           {previewSrc && (
@@ -656,10 +681,16 @@ function EditProductForm({
         </div>
       </div>
 
+      {errorMsg && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-400">
+          {errorMsg}
+        </div>
+      )}
+
       <button
         type="submit"
         disabled={isSubmitting}
-        className="w-full mt-2 bg-[var(--foreground)] text-[var(--background)] py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+        className="w-full mt-2 bg-[var(--foreground)] text-[var(--background)] py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
       >
         <FiCheck className="w-4 h-4" />
         <span>
@@ -668,14 +699,26 @@ function EditProductForm({
       </button>
       <button
         type="button"
+        disabled={isSubmitting}
         onClick={async () => {
-          const res = await deleteProduct(product.id);
-          if (res?.success) {
-            onClose();
-            onSuccess();
+          setErrorMsg(null);
+          setIsSubmitting(true);
+          try {
+            const res = await deleteProduct(product.id);
+            if (res?.success) {
+              onClose();
+              onSuccess();
+            } else {
+              setErrorMsg(res?.error || "حذف محصول با خطا مواجه شد.");
+            }
+          } catch (err) {
+            console.error(err);
+            setErrorMsg("خطا در حذف محصول.");
+          } finally {
+            setIsSubmitting(false);
           }
         }}
-        className="w-full mt-2 bg-[var(--accent)] text-[var(--primary)] py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2"
+        className="w-full mt-2 bg-[var(--accent)] text-[var(--primary)] py-2.5 rounded-xl text-sm font-medium hover:opacity-90 active:scale-[0.99] transition-all disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
       >
         حذف آیتم
       </button>

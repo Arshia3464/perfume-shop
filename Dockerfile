@@ -12,12 +12,13 @@ WORKDIR /app
 COPY package.json pnpm-lock.yaml ./
 RUN pnpm install --frozen-lockfile --prod=false
 
-# ---------- 2. Migrator: runs `drizzle-kit migrate` against the compose DB ----------
+# ---------- 2. Migrator & Seeder: runs migrations and optional seed ----------
 FROM deps AS migrator
 WORKDIR /app
 COPY drizzle.config.ts tsconfig.json ./
 COPY drizzle ./drizzle
 COPY src/db ./src/db
+COPY public/seed ./public/seed
 CMD ["pnpm", "run", "db:migrate"]
 
 # ---------- 3. Build the Next.js app ----------

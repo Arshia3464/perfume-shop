@@ -15,7 +15,7 @@ const ALLOWED_IMAGE_TYPES = new Set([
 ]);
 
 export const s3Client = new S3Client({
-  endpoint: env.S3_ENDPOINT,
+  endpoint: env.S3_INTERNAL_ENDPOINT || env.S3_ENDPOINT,
   region: "us-east-1",
   credentials: {
     accessKeyId: env.S3_ACCESS_KEY,
