@@ -1,105 +1,162 @@
-# Perfume Shop
+# House of Royal (`perfume-shop`)
 
-A modern e-commerce web application for luxury fragrances, built with cutting-edge web technologies.
+A full-stack luxury fragrance & decant e-commerce platform (**House of Royal / عطر رویال**) built with Next.js 16 (App Router), React 19, TypeScript, Drizzle ORM, PostgreSQL, Better Auth, and S3-compatible object storage (RustFS).
+
+Designed with a Persian (`dir="rtl"`) luxury editorial storefront, transactional checkout, customer dashboard, and role-gated studio admin panel, packaged for single-command Docker Compose deployment and automated CI verification.
+
+---
+
+## Key Highlights & Engineering Decisions
+
+- **Server-Authoritative Transactional Checkout (`src/app/actions/order.ts`):**
+  - Validates Persian shipping details, 11-digit mobile numbers (`09...`), and 10-digit postal codes with **Zod**.
+  - Inside a single `db.transaction`, re-fetches authoritative `cartItem` + `product` prices from PostgreSQL (ignoring client-submitted totals), atomically decrements product stock (`gte(product.stock, item.quantity)`), snapshots purchased items into `orderItem`, and clears the cart.
+- **Role-Based Access Control (`src/lib/session.ts`, `src/app/admin/layout.tsx`):**
+  - Enforces authentication and `role === "admin"` checks in both server layouts and every admin Server Action (`products`, `sliders`, `orders`, `members`).
+- **S3-Compatible Media Pipeline (`src/lib/s3.ts`, `src/lib/images.ts`):**
+  - Uploads validated image files (`jpeg`, `png`, `webp`, `avif`, max 5 MB) with UUID-prefixed keys to **RustFS** (S3 API via `@aws-sdk/client-s3`), cleans up replaced/deleted assets, and resolves both raw S3 keys and external URLs cleanly through `resolveImageUrl`.
+- **Storefront Catalog & UX:**
+  - Server-rendered catalog (`/products`) with keyword search (`q`), gender & season filtering, and price/recency sorting via URL query parameters.
+  - Persistent user cart, wishlist, order history snapshots, and dynamic hero slider management.
+- **Quality & Deployment:**
+  - Automated **Vitest** unit test suite, strict **ESLint** + **TypeScript** (`tsc --noEmit`), **GitHub Actions CI** (`.github/workflows/ci.yml`), and multi-stage **Docker Compose** stack with zero external image registry dependencies.
+
+---
 
 ## Tech Stack
 
-- **Framework:** Next.js (App Router), React 19, TypeScript
-- **Styling:** Tailwind CSS v4, Motion
-- **Database & ORM:** PostgreSQL, Drizzle ORM
-- **Auth:** Better Auth
-- **Storage:** S3-compatible Object Storage (RustFS)
-- **State Management:** Zustand
+| Layer | Technology |
+| --- | --- |
+| **Framework & UI** | Next.js 16.2 (App Router, `standalone` output), React 19, TypeScript |
+| **Styling & Motion** | Tailwind CSS v4, Framer Motion, `@fontsource/vazirmatn` |
+| **Database & ORM** | PostgreSQL 16, Drizzle ORM (`drizzle-kit` migrations) |
+| **Authentication** | Better Auth (session cookies, role-based access) |
+| **Object Storage** | RustFS (S3-compatible) + `@aws-sdk/client-s3` |
+| **Validation & State** | Zod, Zustand |
+| **Testing & CI** | Vitest, ESLint, `tsc --noEmit`, GitHub Actions |
+| **Containers** | Docker multi-stage `Dockerfile`, Docker Compose |
 
 ---
 
-## Prerequisites
+## Project Structure
 
-Ensure you have the following installed on your local machine:
-
-- [Node.js](https://nodejs.org/) (>= 20)
-- [pnpm](https://pnpm.io/) (>= 9.x)
-- Docker & Docker Compose (recommended for running PostgreSQL and RustFS locally)
+```text
+src/
+├── app/
+│   ├── actions/          # Checkout, order status, wishlist, member Server Actions
+│   ├── admin/            # Role-gated Studio Admin (products, orders, sliders, members, diagnostics)
+│   ├── api/auth/         # Better Auth catch-all route handler
+│   ├── cart/             # Persistent cart & Cash-on-Delivery checkout
+│   ├── checkout/success/ # Order confirmation page
+│   ├── dashboard/        # Customer profile, wishlist, and historic order invoices
+│   ├── products/         # SSR catalog (search/filter/sort) + product detail pages
+│   └── login/            # Auth portal (sign-in & sign-up)
+├── components/           # Storefront UI (Navbar, Hero, Featured collections, Footer)
+├── db/
+│   ├── index.ts          # PostgreSQL + Drizzle client
+│   ├── schema.ts         # Users, sessions, products, cart, wishlist, orders, sliders
+│   └── seed.ts           # Deterministic demo catalog, orders, and accounts seeder
+└── lib/
+    ├── __tests__/        # Vitest unit tests (images, session guards, validation/totals)
+    ├── auth.ts           # Better Auth + Drizzle PostgreSQL adapter
+    ├── env.ts            # Environment variable accessor
+    ├── images.ts         # S3 key extraction & URL resolver
+    ├── s3.ts             # Shared S3Client, upload & delete helpers
+    ├── session.ts        # Server session & admin role guards
+    └── validation.ts     # Shared Zod schemas & catalog/order pure helpers
+```
 
 ---
 
-## Getting Started
+## Quick Start: Production Stack (Docker Compose)
 
-### 1. Clone the Repository
+Build and run the entire stack (PostgreSQL, RustFS S3 storage + bucket initializer, Drizzle migrations, and the Next.js standalone server) directly from source on any server:
 
 ```bash
-git clone https://github.com/Arshia3464/perfume-shop
+git clone https://github.com/Arshia3464/perfume-shop.git
 cd perfume-shop
+
+cp .env.production.example .env
+# Edit .env: set BETTER_AUTH_SECRET (`openssl rand -base64 32`), APP_URL, S3_PUBLIC_URL, and passwords
+
+docker compose up -d --build
 ```
 
-### 2. Install Dependencies
+Optionally populate the database with sample perfumes, hero sliders, orders, and demo users:
 
 ```bash
-pnpm install
+docker compose run --rm seed
 ```
 
-### 3. Environment Variables Setup
-
-Create a `.env` file in the root directory by copying the provided example file:
-
-```bash
-cp .env.example .env
-```
-
-Open `.env` and configure your environment variables. Here is a breakdown of what each variable does:
-
-#### Database Configuration (PostgreSQL / Drizzle ORM)
-
-- `DATABASE_URL`: The connection string for your PostgreSQL database.
-  - _Local Example:_ `postgresql://postgres:mysecretpassword@localhost:5432/perfumedb`
-  - _Production Example:_ `postgresql://<user>:<password>@<db-host>:5432/<dbname>?sslmode=require`
-
-#### Object Storage (S3-compatible, e.g. RustFS)
-
-- `S3_ENDPOINT`: The URL endpoint for your S3-compatible storage or storage container.
-- `S3_ACCESS_KEY`: Access key ID for authentication.
-- `S3_SECRET_KEY`: Secret access key for authentication.
-- `S3_BUCKET_NAME`: The name of the bucket where perfume assets and images are stored.
-
-#### Authentication (Better Auth)
-
-- `BETTER_AUTH_SECRET`: A secure 32+ character key used to sign session tokens and cookies. You can generate one via terminal using: `openssl rand -base64 32`
-- `BETTER_AUTH_URL`: The base URL of your application (e.g., `http://localhost:3000` for local development).
+> **Seeded Demo Accounts** (password for all seeded accounts: `admin123456`):
+> - **Admin:** `admin@example.com`
+> - **Customer:** `sara@example.com`
 
 ---
 
-### 4. Database Setup & Migration
+## Local Development Setup
 
-Make sure your PostgreSQL instance is running, then push your Drizzle schema to the database:
+For local iteration with hot reload (`pnpm dev`) backed by containerized Postgres and RustFS:
 
-```bash
-pnpm drizzle-kit push
-```
+1. **Install dependencies:**
+   ```bash
+   pnpm install
+   ```
 
-### 5. Seed the Database
+2. **Configure environment variables:**
+   ```bash
+   cp .env.example .env
+   ```
 
-Populate your database with initial sample data (such as categories, products, or sample perfumes) by running:
+3. **Start local database & RustFS storage:**
+   ```bash
+   docker compose -f docker-compose.dev.yml up -d
+   ```
 
-```bash
-pnpm db:seed
-```
+4. **Run database migrations & seed sample data:**
+   ```bash
+   pnpm run db:migrate
+   pnpm run db:seed
+   ```
 
-_(Note: Ensure your `package.json` has the corresponding `"db:seed"` script configured properly)._
+5. **Start the development server:**
+   ```bash
+   pnpm run dev
+   ```
+   Open [http://localhost:3000](http://localhost:3000) in your browser. RustFS web console is available at [http://localhost:9001](http://localhost:9001).
 
 ---
 
-### 6. Running the Development Server
+## Scripts & Verification
 
-Start the local development server:
+| Command | Description |
+| --- | --- |
+| `pnpm run dev` | Start Next.js development server |
+| `pnpm run build` | Build production bundle (`output: "standalone"`) |
+| `pnpm run lint` | Run ESLint across the codebase |
+| `pnpm run typecheck` | Run TypeScript compiler check (`tsc --noEmit`) |
+| `pnpm run test` | Run Vitest unit test suite |
+| `pnpm run db:generate` | Generate Drizzle SQL migrations |
+| `pnpm run db:migrate` | Apply Drizzle migrations to `DATABASE_URL` |
+| `pnpm run db:seed` | Seed demo products, sliders, users, and orders |
 
-```bash
-pnpm run dev
-```
+CI automatically runs `lint`, `typecheck`, `test`, `db:migrate` (against PostgreSQL 16), and `NODE_ENV=production pnpm run build` on every push and pull request to `main`.
 
-Open [http://localhost:3000](http://localhost:3000) in your browser to view the application.
+---
+
+## Environment Variables
+
+See [`.env.example`](.env.example) (local development) and [`.env.production.example`](.env.production.example) (Docker Compose production):
+
+- `DATABASE_URL` — PostgreSQL connection string
+- `BETTER_AUTH_SECRET` — Secret key (`32+` chars) for signing auth tokens
+- `BETTER_AUTH_URL` — Public application origin (e.g. `http://localhost:3000`)
+- `S3_ENDPOINT` — Public/reachable URL of RustFS or any S3-compatible endpoint
+- `S3_ACCESS_KEY` / `S3_SECRET_KEY` — S3 credentials
+- `S3_BUCKET_NAME` — Target bucket name (default: `perfumes`)
 
 ---
 
 ## License
 
-Distributed under the MIT License. See `LICENSE` for more information.
+Distributed under the MIT License.

@@ -3,9 +3,12 @@
 import { db } from "@/db";
 import { user, order } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
+import { requireAdmin } from "@/lib/session";
 
 export async function getAllMembersWithStats() {
   try {
+    await requireAdmin();
+
     const members = await db
       .select({
         id: user.id,

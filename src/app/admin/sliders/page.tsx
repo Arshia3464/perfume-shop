@@ -1,23 +1,22 @@
 import React from "react";
-import { sliderItem } from "@/db/schema";
+import { sliderItem, product } from "@/db/schema";
 import { db } from "@/db";
 import SlidersClient from "./SlidersClient";
 import { asc } from "drizzle-orm";
-import { product } from "@/db/schema";
+import { resolveImageUrl } from "@/lib/images";
 
-const page = async () => {
-  const sliders = await db
-    .select()
-    .from(sliderItem)
-    .orderBy(asc(sliderItem.order));
-  const products = await db.select().from(product);
-  return (
-    <SlidersClient
-      Sliders={sliders}
-      Products={products}
-      BASE_URL={process.env.S3_ENDPOINT}
-    />
-  );
-};
+export const dynamic = "force-dynamic";
 
-export default page;
+export default async function AdminSlidersPage() {
+  const [sliders, products] = await Promise.all([
+    db.select().from(sliderItem).orderBy(asc(sliderItem.order)),
+    db.select().from(product),
+  ]);
+
+  const resolvedSliders = sliders.map((s) => ({
+    ...s,
+    image: resolveImageUrl(s.image),
+  }));
+
+  return <SlidersClient Sliders={resolvedSliders} Products={products} />;
+}

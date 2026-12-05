@@ -3,48 +3,52 @@
 import { db } from "@/db";
 import { order, orderItem } from "@/db/schema";
 import { eq, desc } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/session";
+import { orderStatusSchema } from "@/lib/validation";
 
-// Action 1: Allow Admins to update order fulfillment states
 export async function updateOrderStatus(orderId: string, newStatus: string) {
-  const session = await auth.api.getSession({ headers: await headers() });
-
-  // Guard Clause: Secure check to verify the role is strictly admin
-  if (!session?.user || session.user.role !== "admin") {
+  try {
+    await requireAdmin();
+  } catch {
     return {
       success: false,
       error: "دسترسی غیرمجاز؛ تنها مدیران سیستم به این بخش دسترسی دارند.",
     };
   }
 
+  const parsedStatus = orderStatusSchema.safeParse(newStatus);
+  if (!parsedStatus.success || !orderId.trim()) {
+    return {
+      success: false,
+      error: "وضعیت یا شناسه سفارش نامعتبر است.",
+    };
+  }
+
   try {
     await db
       .update(order)
-      .set({ status: newStatus })
+      .set({ status: parsedStatus.data })
       .where(eq(order.id, orderId));
 
     revalidatePath("/admin/orders");
+    revalidatePath("/dashboard/orders");
+    revalidatePath("/dashboard");
     return { success: true };
   } catch (error) {
-    return { success: false, error: error };
+    console.error("Failed to update order status:", error);
+    return { success: false, error: "خطا در به‌روزرسانی وضعیت سفارش." };
   }
 }
 
-// Action 2: Fetch detailed tracking history for the Admin panel view
 export async function getAdminOrdersWithItems() {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user || session.user.role !== "admin")
-    throw new Error("Unauthorized");
+  await requireAdmin();
 
-  // Fetch all orders from oldest to newest
   const allOrders = await db
     .select()
     .from(order)
     .orderBy(desc(order.createdAt));
 
-  // Attach individual snapshot items to their respective orders
   const ordersWithItems = await Promise.all(
     allOrders.map(async (ord) => {
       const items = await db

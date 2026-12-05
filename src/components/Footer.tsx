@@ -1,15 +1,15 @@
 "use client";
 
+import { useState } from "react";
 import Link from "next/link";
 import { HiArrowNarrowLeft } from "react-icons/hi";
 import { usePathname } from "next/navigation";
 
-// ─── Only your actual 4 pages ───────────────────────────────────────────────
 const QUICK_LINKS = [
   { label: "صفحه اصلی", href: "/" },
   { label: "کاتالوگ محصولات", href: "/products" },
   { label: "داستان رویال (درباره ما)", href: "/about" },
-  { label: "ورود / ثبت‌نام", href: "/login" },
+  { label: "سبد خرید", href: "/cart" },
 ];
 
 const SOCIALS = [
@@ -20,9 +20,22 @@ const SOCIALS = [
 
 export default function Footer() {
   const path = usePathname();
+  const [email, setEmail] = useState("");
+  const [status, setStatus] = useState<"idle" | "error" | "subscribed">("idle");
+
   if (path?.startsWith("/admin")) {
     return null;
   }
+
+  const handleSubscribe = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      setStatus("error");
+      return;
+    }
+    setStatus("subscribed");
+    setEmail("");
+  };
 
   return (
     <footer
@@ -40,25 +53,46 @@ export default function Footer() {
               اولین باش از رایحه‌های تازه خبردار شو
             </h3>
           </div>
-          <div className="flex w-full max-w-sm items-center gap-0 rounded-xl border border-border overflow-hidden bg-secondary/10">
-            <input
-              type="email"
-              placeholder="نشانی ایمیل شما"
-              className="flex-1 bg-transparent px-4 py-2.5 text-xs md:text-sm outline-none placeholder:text-muted-foreground/40"
-            />
-            <button className="flex shrink-0 items-center gap-2 bg-foreground px-4 py-2.5 text-xs md:text-sm font-medium text-background transition hover:opacity-90 cursor-pointer">
-              <span>عضویت</span>
-              <HiArrowNarrowLeft size={14} />
-            </button>
+          <div className="w-full max-w-sm space-y-1.5">
+            <form
+              onSubmit={handleSubscribe}
+              className="flex w-full items-center gap-0 rounded-xl border border-border overflow-hidden bg-secondary/10"
+            >
+              <input
+                type="email"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  if (status !== "idle") setStatus("idle");
+                }}
+                placeholder="نشانی ایمیل شما"
+                className="flex-1 bg-transparent px-4 py-2.5 text-xs md:text-sm outline-none placeholder:text-muted-foreground/40"
+              />
+              <button
+                type="submit"
+                className="flex shrink-0 items-center gap-2 bg-foreground px-4 py-2.5 text-xs md:text-sm font-medium text-background transition hover:opacity-90 cursor-pointer"
+              >
+                <span>عضویت</span>
+                <HiArrowNarrowLeft size={14} />
+              </button>
+            </form>
+            {status === "error" && (
+              <p className="text-[11px] text-rose-600">
+                لطفا یک نشانی ایمیل معتبر وارد کنید.
+              </p>
+            )}
+            {status === "subscribed" && (
+              <p className="text-[11px] text-emerald-700">
+                عضویت شما در خبرنامه خانه رویال ثبت شد.
+              </p>
+            )}
           </div>
         </div>
       </div>
 
       {/* ── Main Grid Container (Compacted Layout) ───────────────────────── */}
       <div className="container mx-auto px-5 py-10 md:px-6 md:py-14">
-        {/* Adjusted grid to perfectly fit just 3 columns */}
         <div className="grid gap-8 grid-cols-2 lg:grid-cols-[2fr_1fr_1fr]">
-          {/* Brand/Identity Column (Spans full width on mobile) */}
           <div className="flex flex-col gap-4 col-span-2 lg:col-span-1 pb-4 lg:pb-0 border-b border-border/40 lg:border-none">
             <div>
               <p className="text-xl font-black tracking-wider text-foreground">
@@ -74,7 +108,6 @@ export default function Footer() {
             </p>
           </div>
 
-          {/* Quick Links Column */}
           <div className="flex flex-col gap-3.5 col-span-1">
             <p className="text-[10px] tracking-[0.2em] font-bold text-muted-foreground/80 uppercase">
               دسترسی سریع
@@ -93,7 +126,6 @@ export default function Footer() {
             </ul>
           </div>
 
-          {/* Socials Column */}
           <div className="flex flex-col gap-3.5 col-span-1">
             <p className="text-[10px] tracking-[0.2em] font-bold text-muted-foreground/80 uppercase">
               ارتباط با ما

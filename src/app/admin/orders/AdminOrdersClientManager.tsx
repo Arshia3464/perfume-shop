@@ -32,8 +32,10 @@ type Props = {
 const STATUS_WEIGHTS: Record<string, number> = {
   pending: 1,
   processing: 2,
-  shipped: 3,
-  delivered: 4,
+  paid: 3,
+  shipped: 4,
+  delivered: 5,
+  cancelled: 6,
 };
 
 export default function AdminOrdersClientManager({ initialOrders }: Props) {
@@ -91,8 +93,10 @@ export default function AdminOrdersClientManager({ initialOrders }: Props) {
             { id: "all", label: "همه" },
             { id: "pending", label: "بررسی نشده" },
             { id: "processing", label: "آماده‌سازی" },
+            { id: "paid", label: "پرداخت‌شده" },
             { id: "shipped", label: "ارسال شده" },
             { id: "delivered", label: "تحویل شده" },
+            { id: "cancelled", label: "لغو شده" },
           ].map((tab) => (
             <button
               key={tab.id}

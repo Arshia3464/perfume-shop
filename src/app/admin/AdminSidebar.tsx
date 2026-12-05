@@ -12,6 +12,8 @@ import {
   FiLayers,
   FiChevronRight,
   FiChevronLeft,
+  FiActivity,
+  FiHome,
 } from "react-icons/fi";
 
 export default function AdminSidebar() {
@@ -48,6 +50,18 @@ export default function AdminSidebar() {
       label: "فهرست کاربران",
       href: "/admin/members",
       icon: <FiUsers className="w-4 h-4" />,
+    },
+    {
+      id: "diagnostics",
+      label: "وضعیت زیرساخت",
+      href: "/admin/diagnostics",
+      icon: <FiActivity className="w-4 h-4" />,
+    },
+    {
+      id: "storefront",
+      label: "بازگشت به فروشگاه",
+      href: "/",
+      icon: <FiHome className="w-4 h-4" />,
     },
   ];
 

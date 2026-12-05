@@ -29,36 +29,10 @@ type Product = {
   updatedAt?: string | null;
 };
 
-// ─── Resolve Image Source (External URL vs Object Storage Path) ───────────────
-function resolveImageSrc(
-  imagePath: string | null | undefined,
-  baseUrl: string | undefined,
-): string | null {
-  if (!imagePath) return null;
-
-  // Direct web URLs or temporary client-side blobs (from URL.createObjectURL)
-  if (
-    imagePath.startsWith("http://") ||
-    imagePath.startsWith("https://") ||
-    imagePath.startsWith("blob:") ||
-    imagePath.startsWith("data:")
-  ) {
-    return imagePath;
-  }
-
-  // Object storage path: clean duplicate leading/trailing slashes
-  const cleanBase = baseUrl?.replace(/\/+$/, "") || "";
-  const cleanPath = imagePath.replace(/^\/+/, "");
-
-  return cleanBase ? `${cleanBase}/${cleanPath}` : `/${cleanPath}`;
-}
-
 export default function ProductsClient({
   initialProducts,
-  BASE_URL,
 }: {
   initialProducts: Product[];
-  BASE_URL: string | undefined;
 }) {
   const router = useRouter();
   const [search, setSearch] = useState("");
@@ -121,7 +95,7 @@ export default function ProductsClient({
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-6">
           {filtered.map((p) => {
-            const imgSrc = resolveImageSrc(p.image, BASE_URL);
+            const imgSrc = p.image;
 
             return (
               <div
@@ -207,7 +181,6 @@ export default function ProductsClient({
               product={selected}
               onClose={() => setSelected(null)}
               onSuccess={() => router.refresh()}
-              BASE_URL={BASE_URL}
             />
           </Modal>
         )}
@@ -284,6 +257,8 @@ function AddProductForm({
         if (res?.success) {
           onClose();
           onSuccess();
+        } else if (res?.error) {
+          alert(res.error);
         }
       }}
       className="space-y-4 text-right"
@@ -473,10 +448,8 @@ function EditProductForm({
   product,
   onClose,
   onSuccess,
-  BASE_URL,
 }: {
   product: Product;
-  BASE_URL: string | undefined;
   onClose: () => void;
   onSuccess: () => void;
 }) {
@@ -492,7 +465,7 @@ function EditProductForm({
     setPreview(URL.createObjectURL(file));
   };
 
-  const previewSrc = resolveImageSrc(preview, BASE_URL);
+  const previewSrc = preview || null;
 
   return (
     <form
@@ -507,6 +480,8 @@ function EditProductForm({
         if (res?.success) {
           onClose();
           onSuccess();
+        } else if (res?.error) {
+          alert(res.error);
         }
       }}
       className="space-y-4 text-right antialiased"
@@ -694,7 +669,7 @@ function EditProductForm({
       <button
         type="button"
         onClick={async () => {
-          const res = await deleteProduct(product.id, product.image);
+          const res = await deleteProduct(product.id);
           if (res?.success) {
             onClose();
             onSuccess();

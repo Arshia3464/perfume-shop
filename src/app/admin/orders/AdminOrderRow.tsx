@@ -27,12 +27,19 @@ type Props = {
 
 export default function AdminOrderRow({ initialOrder }: Props) {
   const [status, setStatus] = useState(initialOrder.status);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
 
   const handleStatusUpdate = (newStatus: string) => {
+    const previousStatus = status;
     setStatus(newStatus);
+    setErrorMsg(null);
     startTransition(async () => {
-      await updateOrderStatus(initialOrder.id, newStatus);
+      const res = await updateOrderStatus(initialOrder.id, newStatus);
+      if (!res?.success) {
+        setStatus(previousStatus);
+        setErrorMsg(res?.error || "خطا در به‌روزرسانی وضعیت سفارش");
+      }
     });
   };
 
@@ -58,6 +65,12 @@ export default function AdminOrderRow({ initialOrder }: Props) {
       cardBorderClass: "border-blue-500/50 shadow-md shadow-blue-500/5",
       cardBgClass: "bg-blue-500/[0.02]",
     },
+    paid: {
+      label: "تایید و پرداخت شده",
+      colorClass: "bg-emerald-600 text-white border-transparent",
+      cardBorderClass: "border-emerald-500/50 shadow-md shadow-emerald-500/5",
+      cardBgClass: "bg-emerald-500/[0.02]",
+    },
     shipped: {
       label: "ارسال شده",
       colorClass: "bg-purple-500 text-white border-transparent",
@@ -69,6 +82,12 @@ export default function AdminOrderRow({ initialOrder }: Props) {
       colorClass: "bg-neutral-200 text-neutral-600 border-neutral-300/60",
       cardBorderClass: "border-border/60 opacity-75",
       cardBgClass: "bg-secondary/[0.05]",
+    },
+    cancelled: {
+      label: "لغو شده",
+      colorClass: "bg-red-500 text-white border-transparent",
+      cardBorderClass: "border-red-400/40 opacity-80",
+      cardBgClass: "bg-red-500/[0.02]",
     },
   };
 
@@ -100,21 +119,30 @@ export default function AdminOrderRow({ initialOrder }: Props) {
         </div>
 
         {/* Change Status Dropdown Selector Matrix */}
-        <div className="flex items-center gap-2">
-          <label className="text-[10px] font-bold text-muted-foreground/80">
-            تغییر وضعیت سفارش:
-          </label>
-          <select
-            disabled={isPending}
-            value={status}
-            onChange={(e) => handleStatusUpdate(e.target.value)}
-            className="p-1.5 bg-background border border-border rounded-xl text-xs font-medium cursor-pointer focus:outline-none disabled:opacity-50"
-          >
-            <option value="pending">در انتظار بررسی</option>
-            <option value="processing">در حال آماده‌سازی</option>
-            <option value="shipped">ارسال شده</option>
-            <option value="delivered">تحویل نهایی شده</option>
-          </select>
+        <div className="flex flex-col items-end gap-1">
+          <div className="flex items-center gap-2">
+            <label className="text-[10px] font-bold text-muted-foreground/80">
+              تغییر وضعیت سفارش:
+            </label>
+            <select
+              disabled={isPending}
+              value={status}
+              onChange={(e) => handleStatusUpdate(e.target.value)}
+              className="p-1.5 bg-background border border-border rounded-xl text-xs font-medium cursor-pointer focus:outline-none disabled:opacity-50"
+            >
+              <option value="pending">در انتظار بررسی</option>
+              <option value="processing">در حال آماده‌سازی</option>
+              <option value="paid">تایید و پرداخت شده</option>
+              <option value="shipped">ارسال شده</option>
+              <option value="delivered">تحویل نهایی شده</option>
+              <option value="cancelled">لغو شده</option>
+            </select>
+          </div>
+          {errorMsg && (
+            <span className="text-[10px] text-red-500 font-medium">
+              {errorMsg}
+            </span>
+          )}
         </div>
       </div>
 

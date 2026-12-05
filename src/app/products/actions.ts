@@ -1,72 +1,65 @@
 "use server";
 
-import { auth } from "@/lib/auth";
 import { db } from "@/db";
-import { cartItem, wishlistItem } from "@/db/schema";
-
-import { headers } from "next/headers";
-import { eq, and } from "drizzle-orm";
-
+import { cartItem, product, wishlistItem } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
+import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/session";
+import { addToCartSchema } from "@/lib/validation";
 
-export async function addToCart(productId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+export async function addToCart(productId: string, quantity = 1) {
+  const session = await requireUser();
+  const parsed = addToCartSchema.parse({ productId, quantity });
 
-  // user not logged in
-  if (!session) {
-    throw new Error("UNAUTHORIZED");
+  const [item] = await db
+    .select({ id: product.id, stock: product.stock })
+    .from(product)
+    .where(eq(product.id, parsed.productId))
+    .limit(1);
+
+  if (!item) {
+    throw new Error("PRODUCT_NOT_FOUND");
   }
 
-  // check existing cart item
-  const existing = await db
+  const [existing] = await db
     .select()
     .from(cartItem)
     .where(
       and(
         eq(cartItem.userId, session.user.id),
-        eq(cartItem.productId, productId),
+        eq(cartItem.productId, parsed.productId),
       ),
-    )
-    .then((res) => res[0]);
+    );
 
-  // already exists → increase quantity
+  const nextQuantity = (existing?.quantity ?? 0) + parsed.quantity;
+  if (nextQuantity > item.stock) {
+    throw new Error("INSUFFICIENT_STOCK");
+  }
+
   if (existing) {
     await db
       .update(cartItem)
-      .set({
-        quantity: existing.quantity + 1,
-      })
+      .set({ quantity: nextQuantity })
       .where(eq(cartItem.id, existing.id));
-
-    return;
+  } else {
+    await db.insert(cartItem).values({
+      id: nanoid(),
+      userId: session.user.id,
+      productId: parsed.productId,
+      quantity: parsed.quantity,
+    });
   }
 
-  // create new cart item
-  await db.insert(cartItem).values({
-    id: nanoid(),
-
-    userId: session.user.id,
-
-    productId,
-
-    quantity: 1,
-  });
+  revalidatePath("/cart");
+  revalidatePath("/dashboard");
 }
 
 export async function wishListToggle(productId: string) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
-
-  if (!session) {
-    throw new Error("UNAUTHORIZED");
-  }
-
+  const session = await requireUser();
   const userId = session.user.id;
 
-  const existing = await db
+  const [existing] = await db
     .select()
     .from(wishlistItem)
     .where(
@@ -74,10 +67,8 @@ export async function wishListToggle(productId: string) {
         eq(wishlistItem.userId, userId),
         eq(wishlistItem.productId, productId),
       ),
-    )
-    .then((res) => res[0]);
+    );
 
-  // ✅ TOGGLE BEHAVIOR
   if (existing) {
     await db
       .delete(wishlistItem)
@@ -88,6 +79,8 @@ export async function wishListToggle(productId: string) {
         ),
       );
 
+    revalidatePath("/dashboard");
+    revalidatePath(`/products/${productId}`);
     return { added: false };
   }
 
@@ -97,5 +90,7 @@ export async function wishListToggle(productId: string) {
     productId,
   });
 
+  revalidatePath("/dashboard");
+  revalidatePath(`/products/${productId}`);
   return { added: true };
 }

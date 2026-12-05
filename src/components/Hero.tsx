@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Image from "next/image";
+import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
 import { HiArrowNarrowLeft, HiArrowNarrowRight } from "react-icons/hi";
 
@@ -131,13 +132,19 @@ export default function Hero({ sliders }: HeroProps) {
                 </p>
 
                 <div className="flex items-center gap-4 justify-center lg:justify-start w-full sm:w-auto">
-                  <button className="rounded-full bg-foreground px-6 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-sm font-medium text-background transition-transform hover:scale-105 active:scale-100 shadow-sm cursor-pointer">
+                  <Link
+                    href={`/products/${slide.productId}`}
+                    className="rounded-full bg-foreground px-6 sm:px-8 py-2.5 sm:py-3 text-xs sm:text-sm font-medium text-background transition-transform hover:scale-105 active:scale-100 shadow-sm"
+                  >
                     مشاهده محصول
-                  </button>
-                  <button className="group flex items-center gap-2.5 text-xs sm:text-sm font-medium text-muted-foreground transition hover:text-foreground cursor-pointer">
+                  </Link>
+                  <Link
+                    href="/products"
+                    className="group flex items-center gap-2.5 text-xs sm:text-sm font-medium text-muted-foreground transition hover:text-foreground"
+                  >
                     <span>اطلاعات بیشتر</span>
                     <span className="block h-px w-4 bg-current transition-all duration-300 group-hover:w-8" />
-                  </button>
+                  </Link>
                 </div>
               </motion.div>
             </AnimatePresence>

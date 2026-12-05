@@ -1,5 +1,4 @@
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { getSession } from "@/lib/session";
 import { redirect } from "next/navigation";
 import AdminSidebar from "./AdminSidebar";
 
@@ -8,12 +7,14 @@ export default async function AdminLayout({
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const session = await getSession();
 
-  if (!session) {
+  if (!session?.user) {
     redirect("/login");
+  }
+
+  if (session.user.role !== "admin") {
+    redirect("/");
   }
 
   return (
@@ -25,7 +26,6 @@ export default async function AdminLayout({
       <AdminSidebar />
 
       {/* ───── MAIN CONTENT AREA (Flows left) ───── */}
-      {/* Added clear dynamic right padding (pr-20 md:pr-24 lg:pr-28) so the icons never overlap the cards */}
       <main className="flex-1 p-4 sm:p-6 md:p-10 pr-20 md:pr-24 lg:pr-0 flex flex-col justify-start overflow-y-auto w-full">
         {children}
       </main>

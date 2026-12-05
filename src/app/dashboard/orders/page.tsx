@@ -6,12 +6,14 @@ import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import Link from "next/link";
 import Image from "next/image";
+import { resolveImageUrl } from "@/lib/images";
 
 // Premium layout icons aligning directly with your main dashboard systems
 import {
   IoShieldCheckmarkOutline,
   IoTimeOutline,
   IoCheckmarkCircleOutline,
+  IoCloseCircleOutline,
   IoCarOutline,
   IoCubeOutline,
   IoLocationOutline,
@@ -49,6 +51,11 @@ const statusConfigMap: Record<
     label: "تحویل داده شده نهایی",
     color: "text-neutral-500 bg-neutral-500/5 border-neutral-500/10",
     icon: <IoCubeOutline className="w-3.5 h-3.5" />,
+  },
+  cancelled: {
+    label: "لغو شده",
+    color: "text-red-600 bg-red-500/5 border-red-500/10",
+    icon: <IoCloseCircleOutline className="w-3.5 h-3.5" />,
   },
 };
 
@@ -203,7 +210,7 @@ export default async function UserOrdersPage() {
                           <div className="relative h-11 w-11 rounded-lg bg-background border border-secondary/50 overflow-hidden flex items-center justify-center shrink-0 shadow-2xs">
                             {item.snapshotImage ? (
                               <Image
-                                src={item.snapshotImage}
+                                src={resolveImageUrl(item.snapshotImage) ?? item.snapshotImage}
                                 alt={item.snapshotName || ""}
                                 fill
                                 sizes="44px"
@@ -219,7 +226,7 @@ export default async function UserOrdersPage() {
                             <h3 className="font-bold text-xs text-primary truncate">
                               {item.snapshotName || "رایحه ناپدید شده پلتفرم"}
                             </h3>
-                            <p className="text-[10px] text-neutral-400 font-medium mt-0.5">
+                            <p className="text-[10px] text-muted-foreground font-medium mt-0.5">
                               {item.snapshotBrand || "برند لوکس"}
                             </p>
                           </div>

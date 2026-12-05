@@ -1,134 +1,97 @@
 "use server";
 
-import {
-  S3Client,
-  PutObjectCommand,
-  DeleteObjectCommand,
-} from "@aws-sdk/client-s3";
 import { db } from "@/db";
 import { sliderItem } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
+import { requireAdmin } from "@/lib/session";
+import { deleteImageFromS3, uploadImageToS3 } from "@/lib/s3";
+import { sliderInputSchema } from "@/lib/validation";
 
-// Initialize the S3 client to connect to S3-compatible object storage
-const s3Client = new S3Client({
-  endpoint: process.env.S3_ENDPOINT,
-  region: "us-east-1", // AWS client requires a placeholder region format
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY!,
-    secretAccessKey: process.env.S3_SECRET_KEY!,
-  },
-  forcePathStyle: true, // Required for self-hosted S3-compatible storage
-});
-
-// // Helper function to extract file keys safely from your full URLs
-// function getS3KeyFromUrl(url: string | null | undefined): string | null {
-//   if (!url) return null;
-//   // Double check that the asset belongs to our S3 storage endpoint before trying to delete
-//   const isStorageAsset =
-//     url.includes("chbkn.run") ||
-//     url.includes("chabokan.net") ||
-//     (process.env.S3_ENDPOINT && url.includes(process.env.S3_ENDPOINT));
-//   if (!isStorageAsset) return null;
-
-//   return url.split("/").pop() || null;
-// }
-
-// -------------------- CREATE --------------------
 export async function createSlider(formData: FormData) {
   try {
-    const productId = String(formData.get("productId"));
-    const text = formData.get("text");
-    const order = Number(formData.get("order") ?? 0);
+    await requireAdmin();
 
-    const imageFile = formData.get("image") as File;
-    let imageUrl = "";
+    const parsed = sliderInputSchema.safeParse({
+      productId: formData.get("productId"),
+      text: formData.get("text"),
+      order: formData.get("order") ?? 0,
+    });
+
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || "اطلاعات بنر نامعتبر است.",
+      };
+    }
+
+    const imageFile = formData.get("image") as File | null;
+    let imageKey = "";
 
     if (imageFile && imageFile.size > 0) {
-      const bytes = await imageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-
-      // Generate a unique randomized filename to avoid overwrite collisions
-      const fileExtension = imageFile.name.split(".").pop();
-      const uniqueFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExtension}`;
-
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET_NAME,
-          Key: uniqueFileName,
-          Body: buffer,
-          ContentType: imageFile.type,
-        }),
-      );
-
-      // Construct your permanent static public file URL
-      imageUrl = `${process.env.S3_BUCKET_NAME}/${uniqueFileName}`;
+      imageKey = await uploadImageToS3(imageFile);
     }
 
     await db.insert(sliderItem).values({
       id: nanoid(),
-      productId,
-      text: typeof text === "string" ? text : null,
-      image: imageUrl,
-      order,
+      productId: parsed.data.productId,
+      text: parsed.data.text,
+      image: imageKey || null,
+      order: parsed.data.order,
     });
 
     revalidatePath("/admin/sliders");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to upload and create slider:", error);
-    return { success: false, error: "Slider creation failed." };
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Slider creation failed.",
+    };
   }
 }
 
-// -------------------- UPDATE --------------------
 export async function updateSlider(formData: FormData) {
   try {
-    const id = String(formData.get("id"));
-    const productId = String(formData.get("productId"));
-    const text = formData.get("text");
-    const order = Number(formData.get("order") ?? 0);
+    await requireAdmin();
 
-    // Fetch existing slider data to know what the current image is
+    const id = String(formData.get("id") || "").trim();
+    if (!id) {
+      return { success: false, error: "شناسه بنر یافت نشد." };
+    }
+
+    const parsed = sliderInputSchema.safeParse({
+      productId: formData.get("productId"),
+      text: formData.get("text"),
+      order: formData.get("order") ?? 0,
+    });
+
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || "اطلاعات بنر نامعتبر است.",
+      };
+    }
+
     const [existingSlider] = await db
       .select()
       .from(sliderItem)
       .where(eq(sliderItem.id, id));
     if (!existingSlider) {
-      return { success: false, error: "Slider item not found." };
+      return { success: false, error: "بنر مورد نظر یافت نشد." };
     }
 
-    const imageFile = formData.get("image") as File | null;
-    let updatedImageUrl = existingSlider.image;
+    const rawImage = formData.get("image");
+    const imageFile = rawImage instanceof File && rawImage.size > 0 ? rawImage : null;
+    let updatedImageKey = existingSlider.image;
 
-    // Check if a brand-new file was actually provided via the update form
-    if (imageFile && imageFile.size > 0) {
-      const bytes = await imageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-
-      const fileExtension = imageFile.name.split(".").pop();
-      const uniqueFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExtension}`;
-
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET_NAME,
-          Key: uniqueFileName,
-          Body: buffer,
-          ContentType: imageFile.type,
-        }),
-      );
-
-      // Clean up the legacy object storage file if it exists to keep storage pristine
-      // const oldFileKey = getS3KeyFromUrl(existingSlider.image);
+    if (imageFile) {
       if (existingSlider.image) {
         try {
-          await s3Client.send(
-            new DeleteObjectCommand({
-              Bucket: process.env.S3_BUCKET_NAME,
-              Key: existingSlider.image,
-            }),
-          );
+          await deleteImageFromS3(existingSlider.image);
         } catch (s3Error) {
           console.warn(
             "Could not delete old asset during replacement sequence:",
@@ -137,60 +100,52 @@ export async function updateSlider(formData: FormData) {
         }
       }
 
-      updatedImageUrl = `${process.env.S3_BUCKET_NAME}/${uniqueFileName}`;
+      updatedImageKey = await uploadImageToS3(imageFile);
     }
 
     await db
       .update(sliderItem)
       .set({
-        productId,
-        text: typeof text === "string" ? text : null,
-        image: updatedImageUrl,
-        order,
+        productId: parsed.data.productId,
+        text: parsed.data.text,
+        image: updatedImageKey,
+        order: parsed.data.order,
       })
       .where(eq(sliderItem.id, id));
 
     revalidatePath("/admin/sliders");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to update slider:", error);
-    return { success: false, error: "Slider update failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Slider update failed.",
+    };
   }
 }
 
-// -------------------- DELETE --------------------
 export async function deleteSlider(id: string) {
   try {
-    // 1. Fetch current row state to extract existing file configurations
+    await requireAdmin();
+
     const [existingSlider] = await db
       .select()
       .from(sliderItem)
       .where(eq(sliderItem.id, id));
 
-    if (existingSlider) {
-      // const fileKey = getS3KeyFromUrl(existingSlider.image);
-
-      // 2. Clear out storage dependencies safely if matched
-      if (existingSlider.image) {
-        try {
-          await s3Client.send(
-            new DeleteObjectCommand({
-              Bucket: process.env.S3_BUCKET_NAME,
-              Key: existingSlider.image,
-            }),
-          );
-        } catch (s3Error) {
-          // If the image asset doesn't exist anymore, S3 storage won't break,
-          // but logging unexpected connection context is helpful.
-          console.warn("Storage deletion bypassed or skipped:", s3Error);
-        }
+    if (existingSlider?.image) {
+      try {
+        await deleteImageFromS3(existingSlider.image);
+      } catch (s3Error) {
+        console.warn("Storage deletion bypassed or skipped:", s3Error);
       }
     }
 
-    // 3. Purge operational table index
     await db.delete(sliderItem).where(eq(sliderItem.id, id));
 
     revalidatePath("/admin/sliders");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to delete slider:", error);
@@ -198,12 +153,14 @@ export async function deleteSlider(id: string) {
   }
 }
 
-// -------------------- TOGGLE ACTIVE --------------------
 export async function toggleSliderActive(id: string, active: boolean) {
   try {
+    await requireAdmin();
+
     await db.update(sliderItem).set({ active }).where(eq(sliderItem.id, id));
 
     revalidatePath("/admin/sliders");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to toggle slider visibility state:", error);

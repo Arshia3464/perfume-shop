@@ -1,7 +1,8 @@
 import React from "react";
 import { db } from "@/db";
 import { sql } from "drizzle-orm";
-import { S3Client, ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { ListObjectsV2Command } from "@aws-sdk/client-s3";
+import { s3Client } from "@/lib/s3";
 import {
   FiCheckCircle,
   FiXCircle,
@@ -10,21 +11,9 @@ import {
   FiCloud,
 } from "react-icons/fi";
 
-// Temporary client runner for checking the S3 configuration context
-const diagnosticS3 = new S3Client({
-  endpoint: process.env.S3_ENDPOINT,
-  region: "us-east-1",
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY || "",
-    secretAccessKey: process.env.S3_SECRET_KEY || "",
-  },
-  forcePathStyle: true,
-});
-
-export const dynamic = "force-dynamic"; // Ensure it runs freshly on every load
+export const dynamic = "force-dynamic";
 
 export default async function DiagnosticsPage() {
-  // 1. Core String Presence Validations
   const envChecks = {
     DATABASE_URL: !!process.env.DATABASE_URL,
     S3_ENDPOINT: !!process.env.S3_ENDPOINT,
@@ -33,34 +22,31 @@ export default async function DiagnosticsPage() {
     S3_SECRET_KEY: !!process.env.S3_SECRET_KEY,
   };
 
-  // 2. Database Handshake Test
   let databaseLive = false;
   let dbErrorReason = "";
   if (envChecks.DATABASE_URL) {
     try {
-      // Execute a lightweight query to test the active pool stream
       await db.execute(sql`SELECT 1`);
       databaseLive = true;
-    } catch (err: any) {
-      dbErrorReason = err?.message || "Connection refused";
+    } catch (err: unknown) {
+      dbErrorReason = err instanceof Error ? err.message : "Connection refused";
     }
   }
 
-  // 3. Object Storage Connection Test
   let storageLive = false;
   let storageErrorReason = "";
   if (envChecks.S3_BUCKET_NAME && envChecks.S3_ACCESS_KEY) {
     try {
-      // Try to list maximum 1 object from the bucket to verify access keys are valid
-      await diagnosticS3.send(
+      await s3Client.send(
         new ListObjectsV2Command({
           Bucket: process.env.S3_BUCKET_NAME,
           MaxKeys: 1,
         }),
       );
       storageLive = true;
-    } catch (err: any) {
-      storageErrorReason = err?.message || "Authentication / Network Failure";
+    } catch (err: unknown) {
+      storageErrorReason =
+        err instanceof Error ? err.message : "Authentication / Network Failure";
     }
   }
 
@@ -73,12 +59,11 @@ export default async function DiagnosticsPage() {
         </h1>
         <p className="text-xs text-[var(--foreground)]/50 font-light">
           بررسی صحت بارگذاری متغیرهای محیطی (Environment Variables) و تست زنده
-          ارتباط با پایگاه‌داده و سرویس ابری چابکان.
+          ارتباط با پایگاه‌داده PostgreSQL و فضای ذخیره‌سازی S3.
         </p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* SECTION 1: VARIABLE CHECKLIST */}
         <div className="bg-[var(--secondary)]/10 border border-[var(--accent)]/10 rounded-2xl p-6 space-y-4">
           <h2 className="text-sm font-medium text-[var(--foreground)] border-b border-[var(--accent)]/5 pb-2 flex items-center gap-2">
             <span>بررسی کلیدهای پیکربندی (ENV)</span>
@@ -104,9 +89,7 @@ export default async function DiagnosticsPage() {
           </div>
         </div>
 
-        {/* SECTION 2: LIVE HANDSHAKES */}
         <div className="space-y-6">
-          {/* DATABASE DIAGNOSTIC CARD */}
           <div className="bg-[var(--secondary)]/10 border border-[var(--accent)]/10 rounded-2xl p-6 flex items-start gap-4">
             <div
               className={`p-3 rounded-xl bg-black/20 ${databaseLive ? "text-emerald-400" : "text-rose-400"}`}
@@ -136,7 +119,6 @@ export default async function DiagnosticsPage() {
             </div>
           </div>
 
-          {/* OBJECT STORAGE DIAGNOSTIC CARD */}
           <div className="bg-[var(--secondary)]/10 border border-[var(--accent)]/10 rounded-2xl p-6 flex items-start gap-4">
             <div
               className={`p-3 rounded-xl bg-black/20 ${storageLive ? "text-emerald-400" : "text-rose-400"}`}

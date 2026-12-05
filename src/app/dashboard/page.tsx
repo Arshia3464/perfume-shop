@@ -8,6 +8,7 @@ import { db } from "@/db";
 import { order, cartItem, product, wishlistItem } from "@/db/schema";
 
 import { eq } from "drizzle-orm";
+import { resolveImageUrl } from "@/lib/images";
 
 // Premium React Icons for minimal luxury aesthetic
 import {
@@ -279,7 +280,7 @@ export default async function DashboardPage() {
                         <div className="relative h-14 w-14 rounded-xl bg-background border border-secondary/60 overflow-hidden flex items-center justify-center shadow-2xs shrink-0">
                           {item.image ? (
                             <Image
-                              src={item.image}
+                              src={resolveImageUrl(item.image) ?? item.image}
                               alt={item.name ?? ""}
                               fill
                               sizes="56px"
@@ -344,7 +345,7 @@ export default async function DashboardPage() {
                       <div className="relative w-10 h-10 rounded-lg bg-background border border-secondary/40 flex items-center justify-center overflow-hidden shrink-0">
                         {item.image ? (
                           <Image
-                            src={item.image}
+                            src={resolveImageUrl(item.image) ?? item.image}
                             alt={item.name ?? ""}
                             fill
                             sizes="40px"

@@ -490,7 +490,7 @@ export default function AboutPage() {
                 <IoArrowBackOutline className="w-3.5 h-3.5 transition duration-300 transform group-hover:-translate-x-1" />
               </Link>
               <Link
-                href="/contact"
+                href="/products"
                 className="inline-flex items-center gap-2 rounded-full border border-background/20 px-6 py-2.5 text-xs font-bold text-background transition hover:bg-background/10"
               >
                 <IoLockClosedOutline className="w-3.5 h-3.5 text-accent" />

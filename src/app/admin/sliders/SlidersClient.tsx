@@ -50,36 +50,12 @@ const defaultForm: SliderFormState = {
   order: 0,
 };
 
-// ─── Resolve Image Source (External URL vs Object Storage Path) ───────────────
-function resolveImageSrc(
-  imagePath: string | null | undefined,
-  baseUrl: string | undefined,
-): string | null {
-  if (!imagePath) return null;
-
-  if (
-    imagePath.startsWith("http://") ||
-    imagePath.startsWith("https://") ||
-    imagePath.startsWith("blob:") ||
-    imagePath.startsWith("data:")
-  ) {
-    return imagePath;
-  }
-
-  const cleanBase = baseUrl?.replace(/\/+$/, "") || "";
-  const cleanPath = imagePath.replace(/^\/+/, "");
-
-  return cleanBase ? `${cleanBase}/${cleanPath}` : `/${cleanPath}`;
-}
-
 export default function SlidersClient({
   Sliders,
   Products,
-  BASE_URL,
 }: {
   Sliders: Slider[];
   Products: Product[];
-  BASE_URL: string | undefined;
 }) {
   const [editing, setEditing] = useState<Slider | null>(null);
   const [open, setOpen] = useState(false);
@@ -202,7 +178,7 @@ export default function SlidersClient({
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {Sliders.map((s) => {
             const linkedProduct = productLookup.get(s.productId);
-            const bannerSrc = resolveImageSrc(s.image, BASE_URL);
+            const bannerSrc = s.image;
 
             return (
               <div
@@ -286,7 +262,6 @@ export default function SlidersClient({
               title="تنظیم بنر ویترین جدید"
               subtitle="یک عطر هدف متصل انتخاب کرده و گزاره بیانیه مد را وارد نمایید."
               isSubmitting={isSubmitting}
-              BASE_URL={BASE_URL}
             />
           </Modal>
         )}
@@ -307,7 +282,6 @@ export default function SlidersClient({
               title="اصلاح شناسنامه بنر ویترین"
               subtitle="جایگزینی تصاویر بوم آرشیو، اولویت چینش ردیف و متن نمایشی اسلاید."
               isSubmitting={isSubmitting}
-              BASE_URL={BASE_URL}
             />
           </Modal>
         )}
@@ -361,7 +335,6 @@ type SliderFormProps = {
   title: string;
   subtitle: string;
   isSubmitting: boolean;
-  BASE_URL: string | undefined;
 };
 
 function SliderForm({
@@ -372,7 +345,6 @@ function SliderForm({
   title,
   subtitle,
   isSubmitting,
-  BASE_URL,
 }: SliderFormProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string>("");
@@ -395,7 +367,7 @@ function SliderForm({
   }
 
   // Derive preview: local blob takes precedence, fallback to resolved S3/direct URL
-  const previewSrc = previewUrl || resolveImageSrc(form.image, BASE_URL);
+  const previewSrc = previewUrl || form.image || null;
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 text-right antialiased">

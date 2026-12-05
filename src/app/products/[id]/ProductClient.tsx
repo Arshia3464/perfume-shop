@@ -70,16 +70,19 @@ function splitDescription(text: string | null) {
 export default function ProductClient({
   item,
   imageUrl,
+  initialWishlisted = false,
 }: {
   item: Product;
   imageUrl: string | null;
+  initialWishlisted?: boolean;
 }) {
   const [loading, setLoading] = useState(false);
   const [wishLoading, setWishLoading] = useState(false);
   const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState("notes");
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
-  const [isWishlisted, setIsWishlisted] = useState(false);
+  const [isWishlisted, setIsWishlisted] = useState(initialWishlisted);
+  const [errorNotification, setErrorNotification] = useState<string | null>(null);
 
   const [successNotification, setSuccessNotification] = useState<string | null>(
     null,
@@ -105,13 +108,18 @@ export default function ProductClient({
   const handleAddToCart = async () => {
     try {
       setSuccessNotification(null);
+      setErrorNotification(null);
       setLoading(true);
-      await addToCart(item.id);
+      await addToCart(item.id, quantity);
       setSuccessNotification(
         `تعداد ${quantity.toLocaleString("fa-IR")} عدد از این اثر با موفقیت به صندوقچه خرید شما افزوده شد.`,
       );
-    } catch {
-      setIsAuthModalOpen(true);
+    } catch (err) {
+      if (err instanceof Error && err.message === "INSUFFICIENT_STOCK") {
+        setErrorNotification("موجودی انبار برای تعداد درخواستی کافی نیست.");
+      } else {
+        setIsAuthModalOpen(true);
+      }
     } finally {
       setLoading(false);
     }
@@ -330,6 +338,12 @@ export default function ProductClient({
               </div>
             </div>
 
+            {errorNotification && (
+              <div className="rounded-2xl border border-rose-200 bg-rose-500/5 p-4 text-xs font-semibold text-rose-700">
+                {errorNotification}
+              </div>
+            )}
+
             {/* LUXURY INLINE STATUS NOTIFICATION */}
             <AnimatePresence>
               {successNotification && (
@@ -352,7 +366,7 @@ export default function ProductClient({
               <div className="flex items-center gap-4">
                 <div className="flex items-center border border-neutral-300 rounded-full px-2 py-1 bg-background">
                   <button
-                    onClick={() => setQuantity((q) => q + 1)}
+                    onClick={() => setQuantity((q) => Math.min(Math.max(1, item.stock), q + 1))}
                     className="w-8 h-8 flex items-center justify-center rounded-full text-neutral-600 transition hover:bg-secondary/40"
                   >
                     <IoAddOutline className="w-4 h-4" />

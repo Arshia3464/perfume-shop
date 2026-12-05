@@ -1,42 +1,62 @@
 "use server";
 
 import { db } from "@/db";
-import { cartItem } from "@/db/schema";
-import { eq, and } from "drizzle-orm";
-import { auth } from "@/lib/auth";
-import { headers } from "next/headers";
+import { cartItem, product } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { requireUser } from "@/lib/session";
+import { cartQuantitySchema } from "@/lib/validation";
 
-// Action 1: Handle increasing or decreasing quantity safely on the server
 export async function updateCartQuantity(cartItemId: string, quantity: number) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) throw new Error("Unauthenticated");
+  const session = await requireUser();
+  const parsed = cartQuantitySchema.parse({ cartItemId, quantity });
 
-  // If quantity drops to zero or below, delete it entirely
-  if (quantity <= 0) {
+  if (parsed.quantity <= 0) {
     await db
       .delete(cartItem)
       .where(
-        and(eq(cartItem.id, cartItemId), eq(cartItem.userId, session.user.id)),
+        and(
+          eq(cartItem.id, parsed.cartItemId),
+          eq(cartItem.userId, session.user.id),
+        ),
       );
   } else {
-    // Otherwise update it securely in Postgres
+    const [row] = await db
+      .select({
+        id: cartItem.id,
+        stock: product.stock,
+      })
+      .from(cartItem)
+      .innerJoin(product, eq(cartItem.productId, product.id))
+      .where(
+        and(
+          eq(cartItem.id, parsed.cartItemId),
+          eq(cartItem.userId, session.user.id),
+        ),
+      )
+      .limit(1);
+
+    if (!row) return;
+
+    const clampedQty = Math.min(parsed.quantity, Math.max(1, row.stock));
+
     await db
       .update(cartItem)
-      .set({ quantity })
+      .set({ quantity: clampedQty })
       .where(
-        and(eq(cartItem.id, cartItemId), eq(cartItem.userId, session.user.id)),
+        and(
+          eq(cartItem.id, parsed.cartItemId),
+          eq(cartItem.userId, session.user.id),
+        ),
       );
   }
 
-  // Tell Next.js to clear its layout cache and show the fresh amounts instantly
   revalidatePath("/cart");
+  revalidatePath("/dashboard");
 }
 
-// Action 2: Handle clicking the trash icon to completely remove the item
 export async function removeFromCart(cartItemId: string) {
-  const session = await auth.api.getSession({ headers: await headers() });
-  if (!session?.user) throw new Error("Unauthenticated");
+  const session = await requireUser();
 
   await db
     .delete(cartItem)
@@ -45,4 +65,5 @@ export async function removeFromCart(cartItemId: string) {
     );
 
   revalidatePath("/cart");
+  revalidatePath("/dashboard");
 }

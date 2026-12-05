@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
@@ -9,7 +10,7 @@ import {
   IoTimeOutline,
 } from "react-icons/io5";
 
-export default function CheckoutSuccessPage() {
+function CheckoutSuccessContent() {
   const searchParams = useSearchParams();
   const orderId = searchParams.get("id") || "RYL-XXXXXX";
 
@@ -18,12 +19,9 @@ export default function CheckoutSuccessPage() {
       dir="rtl"
       className="min-h-screen bg-background text-primary flex items-center justify-center p-4 antialiased selection:bg-accent selection:text-primary"
     >
-      {/* Premium Receipt Card Container */}
       <div className="w-full max-w-md border border-accent/20 bg-secondary/10 rounded-3xl p-6 md:p-8 text-center space-y-6 backdrop-blur-md relative overflow-hidden shadow-xl">
-        {/* Subtle Ambient Glow Decoration */}
         <div className="absolute -top-12 left-1/2 -translate-x-1/2 w-32 h-32 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none" />
 
-        {/* Animated Success Icons Frame */}
         <div className="relative inline-flex items-center justify-center">
           <div className="w-16 h-16 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-600">
             <IoBagCheckOutline className="w-7 h-7" />
@@ -31,7 +29,6 @@ export default function CheckoutSuccessPage() {
           <IoCheckmarkCircle className="w-5 h-5 text-emerald-600 absolute bottom-0 right-0 bg-background rounded-full" />
         </div>
 
-        {/* Title Messaging Header */}
         <div className="space-y-2">
           <h1 className="text-xl font-bold tracking-tight text-primary">
             سفارش شما با موفقیت ثبت شد
@@ -42,7 +39,6 @@ export default function CheckoutSuccessPage() {
           </p>
         </div>
 
-        {/* Highlighted Tracking Number Box Layout */}
         <div className="rounded-2xl border border-accent/15 bg-background p-4 space-y-1.5 shadow-xs">
           <span className="text-[10px] tracking-widest text-muted-foreground uppercase block font-medium">
             کد رهگیری سفارش ROYAL
@@ -52,7 +48,6 @@ export default function CheckoutSuccessPage() {
           </span>
         </div>
 
-        {/* Operational Flow Meta Parameters */}
         <div className="border-t border-accent/10 pt-4 flex items-center gap-3 text-right text-xs text-muted-foreground/80 bg-secondary/5 px-2 py-2 rounded-xl">
           <IoTimeOutline className="w-4 h-4 text-accent shrink-0" />
           <p className="leading-5">
@@ -64,7 +59,6 @@ export default function CheckoutSuccessPage() {
           </p>
         </div>
 
-        {/* Action Routes Navigation Footers */}
         <div className="pt-2 flex flex-col gap-2.5">
           <Link
             href="/dashboard"
@@ -83,5 +77,19 @@ export default function CheckoutSuccessPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+export default function CheckoutSuccessPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-background flex items-center justify-center text-xs text-muted-foreground">
+          در حال بارگذاری...
+        </div>
+      }
+    >
+      <CheckoutSuccessContent />
+    </Suspense>
   );
 }

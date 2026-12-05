@@ -1,6 +1,8 @@
 import { db } from "@/db";
-import { product } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { product, wishlistItem } from "@/db/schema";
+import { and, eq } from "drizzle-orm";
+import { resolveImageUrl } from "@/lib/images";
+import { getSession } from "@/lib/session";
 
 import ProductClient from "./ProductClient";
 
@@ -13,11 +15,14 @@ export default async function ProductPage({
 }) {
   const { id } = await params;
 
-  const item = await db
-    .select()
-    .from(product)
-    .where(eq(product.id, id))
-    .then((res) => res[0]);
+  const [item, session] = await Promise.all([
+    db
+      .select()
+      .from(product)
+      .where(eq(product.id, id))
+      .then((res) => res[0]),
+    getSession(),
+  ]);
 
   if (!item) {
     return (
@@ -27,14 +32,28 @@ export default async function ProductPage({
     );
   }
 
-  const endpoint = process.env.S3_ENDPOINT?.replace(/\/$/, "");
-  const bucket = process.env.S3_BUCKET_NAME || "perfumes";
+  let initialWishlisted = false;
+  if (session?.user) {
+    const wish = await db
+      .select({ id: wishlistItem.id })
+      .from(wishlistItem)
+      .where(
+        and(
+          eq(wishlistItem.userId, session.user.id),
+          eq(wishlistItem.productId, item.id),
+        ),
+      )
+      .limit(1);
+    initialWishlisted = wish.length > 0;
+  }
 
-  const imageUrl = item.image
-    ? item.image.startsWith("http://") || item.image.startsWith("https://")
-      ? item.image
-      : `${endpoint}/${bucket}/${item.image.replace(/^\//, "")}`
-    : null;
+  const imageUrl = resolveImageUrl(item.image);
 
-  return <ProductClient item={item} imageUrl={imageUrl} />;
+  return (
+    <ProductClient
+      item={item}
+      imageUrl={imageUrl}
+      initialWishlisted={initialWishlisted}
+    />
+  );
 }

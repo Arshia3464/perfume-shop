@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { HiMenuAlt3, HiX } from "react-icons/hi";
-import { IoChevronBackOutline } from "react-icons/io5";
-import { AnimatePresence, motion, Variants } from "framer-motion"; // Imported Variants type here
+import { IoBagHandleOutline, IoChevronBackOutline } from "react-icons/io5";
+import { AnimatePresence, motion, Variants } from "framer-motion";
 import { usePathname } from "next/navigation";
 
 type Props = {
@@ -12,6 +12,7 @@ type Props = {
     id: string;
     name: string;
     email: string;
+    role?: string | null;
   } | null;
 };
 
@@ -23,7 +24,6 @@ export default function Navbar({ user }: Props) {
     return null;
   }
 
-  // Explicitly type the configuration matrix to resolve the index signature collision
   const containerVariants: Variants = {
     hidden: { opacity: 0, y: -8 },
     visible: {
@@ -46,7 +46,6 @@ export default function Navbar({ user }: Props) {
     },
   };
 
-  // Explicitly type the individual menu line animations to resolve the "easeOut" string mismatch
   const itemVariants: Variants = {
     hidden: { opacity: 0, x: 8 },
     visible: {
@@ -59,15 +58,13 @@ export default function Navbar({ user }: Props) {
   return (
     <header dir="rtl" className="fixed top-0 left-0 w-full z-50">
       <div className="mx-auto max-w-6xl px-4 md:px-6 pt-4">
-        {/* HEADER CONTAINER */}
         <div className="relative flex flex-row-reverse items-center justify-between rounded-2xl border border-white/10 bg-[var(--background)]/60 backdrop-blur-2xl px-5 py-3 md:px-6 shadow-sm z-50">
-          {/* Ambient Glow */}
           <div className="pointer-events-none absolute inset-0 overflow-hidden rounded-2xl">
             <div className="absolute -top-10 right-1/2 h-24 w-24 translate-x-1/2 rounded-full bg-[var(--accent)]/10 blur-2xl" />
           </div>
 
           {/* DESKTOP NAVIGATION */}
-          <div className="hidden md:flex items-center gap-8 text-xs uppercase tracking-widest font-medium relative z-10">
+          <div className="hidden md:flex items-center gap-7 text-xs uppercase tracking-widest font-medium relative z-10">
             <Link
               href="/"
               className="text-muted-foreground hover:text-foreground transition duration-200"
@@ -88,6 +85,24 @@ export default function Navbar({ user }: Props) {
             </Link>
 
             <span className="h-3 w-px bg-foreground/10" />
+
+            <Link
+              href="/cart"
+              aria-label="سبد خرید"
+              className="flex items-center gap-1.5 text-muted-foreground hover:text-foreground transition duration-200"
+            >
+              <IoBagHandleOutline className="w-4 h-4" />
+              <span>سبد خرید</span>
+            </Link>
+
+            {user?.role === "admin" && (
+              <Link
+                href="/admin"
+                className="text-accent hover:opacity-80 transition duration-200 font-bold"
+              >
+                پنل مدیریت
+              </Link>
+            )}
 
             {user ? (
               <Link
@@ -110,7 +125,14 @@ export default function Navbar({ user }: Props) {
           </div>
 
           {/* MOBILE INTERACTION TRIGGER */}
-          <div className="flex md:hidden relative z-50">
+          <div className="flex md:hidden relative z-50 items-center gap-2">
+            <Link
+              href="/cart"
+              aria-label="سبد خرید"
+              className="text-foreground p-1.5"
+            >
+              <IoBagHandleOutline className="w-5 h-5 text-foreground/80" />
+            </Link>
             <button
               onClick={() => setIsOpen(!isOpen)}
               className="text-foreground focus:outline-none p-1.5 transition-transform duration-200 active:scale-95"
@@ -152,7 +174,7 @@ export default function Navbar({ user }: Props) {
           </Link>
         </div>
 
-        {/* PREMIUM ANIMATED MOBILE OVERLAY DRAWER */}
+        {/* MOBILE OVERLAY DRAWER */}
         <AnimatePresence>
           {isOpen && (
             <motion.div
@@ -197,6 +219,30 @@ export default function Navbar({ user }: Props) {
                     <IoChevronBackOutline className="w-3.5 h-3.5 text-muted-foreground/60" />
                   </Link>
                 </motion.div>
+
+                <motion.div variants={itemVariants}>
+                  <Link
+                    href="/cart"
+                    onClick={() => setIsOpen(false)}
+                    className="flex items-center justify-between text-foreground/90 font-light text-sm py-3.5 border-b border-foreground/5 transition active:bg-secondary/20 px-2 rounded-lg"
+                  >
+                    <span className="tracking-wide">سبد خرید</span>
+                    <IoChevronBackOutline className="w-3.5 h-3.5 text-muted-foreground/60" />
+                  </Link>
+                </motion.div>
+
+                {user?.role === "admin" && (
+                  <motion.div variants={itemVariants}>
+                    <Link
+                      href="/admin"
+                      onClick={() => setIsOpen(false)}
+                      className="flex items-center justify-between text-accent font-medium text-sm py-3.5 border-b border-foreground/5 transition active:bg-secondary/20 px-2 rounded-lg"
+                    >
+                      <span className="tracking-wide">پنل مدیریت استودیو</span>
+                      <IoChevronBackOutline className="w-3.5 h-3.5 text-accent/60" />
+                    </Link>
+                  </motion.div>
+                )}
               </nav>
 
               <motion.div variants={itemVariants} className="mt-8">

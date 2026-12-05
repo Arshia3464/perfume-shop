@@ -1,109 +1,93 @@
 "use server";
 
-import {
-  S3Client,
-  PutObjectCommand,
-  DeleteObjectCommand,
-} from "@aws-sdk/client-s3";
 import { db } from "@/db";
 import { product } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { revalidatePath } from "next/cache";
-
-const s3Client = new S3Client({
-  endpoint: process.env.S3_ENDPOINT,
-  region: "us-east-1",
-  credentials: {
-    accessKeyId: process.env.S3_ACCESS_KEY!,
-    secretAccessKey: process.env.S3_SECRET_KEY!,
-  },
-  forcePathStyle: true,
-});
+import { requireAdmin } from "@/lib/session";
+import { deleteImageFromS3, uploadImageToS3 } from "@/lib/s3";
+import { productInputSchema } from "@/lib/validation";
 
 export async function createProduct(formData: FormData) {
   try {
-    const name = String(formData.get("name") || "");
-    const description = String(formData.get("description") || "");
-    const price = Number(formData.get("price") || 0);
-    const stock = Number(formData.get("stock") || 0);
-    const brand = String(formData.get("brand") || "");
-    const gender = String(formData.get("gender") || "unisex");
-    const season = String(formData.get("season") || "");
-    const volumeMl = Number(formData.get("volumeMl") || 0);
+    const session = await requireAdmin();
+
+    const parsed = productInputSchema.safeParse({
+      name: formData.get("name"),
+      description: formData.get("description"),
+      price: formData.get("price"),
+      stock: formData.get("stock"),
+      brand: formData.get("brand"),
+      gender: formData.get("gender"),
+      season: formData.get("season"),
+      volumeMl: formData.get("volumeMl"),
+    });
+
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || "اطلاعات محصول نامعتبر است.",
+      };
+    }
 
     const imageFile = formData.get("image") as File | null;
     let imageKey: string | null = null;
 
     if (imageFile && imageFile.size > 0) {
-      const bytes = await imageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-
-      const fileExtension = imageFile.name.split(".").pop() || "png";
-      const uniqueFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExtension}`;
-
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET_NAME,
-          Key: uniqueFileName,
-          Body: buffer,
-          ContentType: imageFile.type,
-        }),
-      );
-
-      imageKey = uniqueFileName;
+      imageKey = await uploadImageToS3(imageFile);
     }
 
     await db.insert(product).values({
       id: nanoid(),
-      name,
-      description,
-      price,
-      stock,
-      brand,
-      gender,
-      season,
-      volumeMl,
+      ...parsed.data,
       image: imageKey,
+      createdBy: session.user.id,
     });
 
     revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to create product:", error);
-    return { success: false, error: "Product creation failed." };
+    return {
+      success: false,
+      error:
+        error instanceof Error ? error.message : "Product creation failed.",
+    };
   }
 }
 
 export async function updateProduct(formData: FormData) {
   try {
-    const id = String(formData.get("id"));
+    await requireAdmin();
+
+    const id = String(formData.get("id") || "").trim();
     if (!id) {
-      return { success: false, error: "Missing product ID." };
+      return { success: false, error: "شناسه محصول یافت نشد." };
     }
 
-    const name = String(formData.get("name") || "");
-    const description = String(formData.get("description") || "");
-    const price = Number(formData.get("price") || 0);
-    const stock = Number(formData.get("stock") || 0);
-    const brand = String(formData.get("brand") || "");
-    const gender = String(formData.get("gender") || "unisex");
-    const season = String(formData.get("season") || "");
-    const volumeMl = Number(formData.get("volumeMl") || 0);
+    const parsed = productInputSchema.safeParse({
+      name: formData.get("name"),
+      description: formData.get("description"),
+      price: formData.get("price"),
+      stock: formData.get("stock"),
+      brand: formData.get("brand"),
+      gender: formData.get("gender"),
+      season: formData.get("season"),
+      volumeMl: formData.get("volumeMl"),
+    });
+
+    if (!parsed.success) {
+      return {
+        success: false,
+        error: parsed.error.issues[0]?.message || "اطلاعات محصول نامعتبر است.",
+      };
+    }
 
     const imageFile = formData.get("image") as File | null;
-
-    const updateData: Record<string, any> = {
-      name,
-      description,
-      price,
-      stock,
-      brand,
-      gender,
-      season,
-      volumeMl,
-      updatedAt: new Date(),
-    };
+    let nextImageKey: string | undefined;
 
     if (imageFile && imageFile.size > 0) {
       const existing = await db
@@ -114,68 +98,63 @@ export async function updateProduct(formData: FormData) {
 
       if (existing[0]?.image) {
         try {
-          await s3Client.send(
-            new DeleteObjectCommand({
-              Bucket: process.env.S3_BUCKET_NAME,
-              Key: existing[0].image,
-            }),
-          );
+          await deleteImageFromS3(existing[0].image);
         } catch (err) {
           console.warn("Failed to delete previous image:", err);
         }
       }
 
-      const bytes = await imageFile.arrayBuffer();
-      const buffer = Buffer.from(bytes);
-
-      const fileExtension = imageFile.name.split(".").pop() || "png";
-      const uniqueFileName = `${Date.now()}-${Math.random().toString(36).substring(2, 7)}.${fileExtension}`;
-
-      await s3Client.send(
-        new PutObjectCommand({
-          Bucket: process.env.S3_BUCKET_NAME,
-          Key: uniqueFileName,
-          Body: buffer,
-          ContentType: imageFile.type,
-        }),
-      );
-
-      updateData.image = uniqueFileName;
+      nextImageKey = await uploadImageToS3(imageFile);
     }
 
-    await db.update(product).set(updateData).where(eq(product.id, id));
+    await db
+      .update(product)
+      .set({
+        ...parsed.data,
+        ...(nextImageKey !== undefined ? { image: nextImageKey } : {}),
+        updatedAt: new Date(),
+      })
+      .where(eq(product.id, id));
 
-    revalidatePath("/admin/products/");
+    revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath(`/products/${id}`);
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to update product:", error);
-    return { success: false, error: "Product update failed." };
+    return {
+      success: false,
+      error: error instanceof Error ? error.message : "Product update failed.",
+    };
   }
 }
 
-export async function deleteProduct(
-  productId: string,
-  imageKey: string | null,
-) {
-  if (imageKey) {
-    try {
-      await s3Client.send(
-        new DeleteObjectCommand({
-          Bucket: process.env.S3_BUCKET_NAME,
-          Key: imageKey,
-        }),
-      );
-    } catch (error) {
-      console.warn("Failed to delete image from storage:", error);
-    }
-  }
-
+export async function deleteProduct(productId: string) {
   try {
+    await requireAdmin();
+
+    const existing = await db
+      .select({ image: product.image })
+      .from(product)
+      .where(eq(product.id, productId))
+      .limit(1);
+
+    if (existing[0]?.image) {
+      try {
+        await deleteImageFromS3(existing[0].image);
+      } catch (error) {
+        console.warn("Failed to delete image from storage:", error);
+      }
+    }
+
     await db.delete(product).where(eq(product.id, productId));
     revalidatePath("/admin/products");
+    revalidatePath("/products");
+    revalidatePath("/");
     return { success: true };
   } catch (error) {
     console.error("Failed to delete product from database:", error);
-    return { success: false, error: "Failed to delete product." };
+    return { success: false, error: "خطا در حذف محصول." };
   }
 }

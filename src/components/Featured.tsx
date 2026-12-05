@@ -22,6 +22,7 @@ type Collection = {
   image: string;
   accent: string;
   tag: string;
+  href: string;
 };
 
 type Feature = {
@@ -43,6 +44,7 @@ const COLLECTIONS: Collection[] = [
     image: "/main1.avif",
     accent: "bg-amber-950/60 border-amber-500/30 text-amber-200",
     tag: "نسخه‌های کلکسیونی",
+    href: "/products?season=winter",
   },
   {
     id: "c2",
@@ -53,6 +55,7 @@ const COLLECTIONS: Collection[] = [
     image: "/main2.avif",
     accent: "bg-rose-950/60 border-rose-500/30 text-rose-200",
     tag: "جدیدترین‌ها",
+    href: "/products?season=spring",
   },
   {
     id: "c3",
@@ -63,6 +66,7 @@ const COLLECTIONS: Collection[] = [
     image: "/main3.avif",
     accent: "bg-emerald-950/60 border-emerald-500/30 text-emerald-200",
     tag: "تعداد محدود",
+    href: "/products?gender=unisex",
   },
 ];
 
@@ -139,8 +143,9 @@ function CollectionCard({ item, index }: { item: Collection; index: number }) {
       delay={index * 0.05}
       className={isLarge ? "lg:col-span-2 lg:row-span-2" : "lg:col-span-1"}
     >
-      <div
-        className={`group relative overflow-hidden rounded-3xl border border-secondary/60 bg-secondary/10 w-full ${
+      <Link
+        href={item.href}
+        className={`group block relative overflow-hidden rounded-3xl border border-secondary/60 bg-secondary/10 w-full ${
           isLarge
             ? "h-80 sm:h-[420px] lg:h-full lg:min-h-[500px]"
             : "h-64 sm:h-72 lg:h-auto lg:min-h-[240px]"
@@ -183,19 +188,23 @@ function CollectionCard({ item, index }: { item: Collection; index: number }) {
             {item.description}
           </p>
 
-          <div className="pt-2 flex items-center gap-1 text-[10px] font-bold text-background/60 group-hover:text-background transition-colors cursor-pointer">
+          <div className="pt-2 flex items-center gap-1 text-[10px] font-bold text-background/60 group-hover:text-background transition-colors">
             <span>بررسی کاتالوگ</span>
             <IoArrowBackOutline className="w-3 h-3 transition duration-300 transform group-hover:-translate-x-1" />
           </div>
         </div>
-      </div>
+      </Link>
     </FadeUp>
   );
 }
 
 // ─── Main Section ──────────────────────────────────────────────────────────────
 
-export default function FeaturedSection() {
+export default function FeaturedSection({
+  spotlightProductId,
+}: {
+  spotlightProductId?: string | null;
+}) {
   const formattedBrandCount = (200).toLocaleString("fa-IR");
   const formattedClientCount = (5000).toLocaleString("fa-IR");
   const formattedSatisfactionCount = (98).toLocaleString("fa-IR");
@@ -222,13 +231,13 @@ export default function FeaturedSection() {
           </div>
 
           <FadeUp delay={0.1} className="shrink-0">
-            <a
-              href="/collections"
+            <Link
+              href="/products"
               className="group inline-flex items-center gap-2 text-xs font-bold text-accent"
             >
               <span>مشاهده تمامی مجموعه‌ها</span>
               <IoArrowBackOutline className="w-3.5 h-3.5 transition duration-300 transform group-hover:-translate-x-1" />
-            </a>
+            </Link>
           </FadeUp>
         </div>
 
@@ -295,7 +304,7 @@ export default function FeaturedSection() {
                   </p>
                 </div>
                 <Link
-                  href="/products/oud-ispahan"
+                  href={spotlightProductId ? `/products/${spotlightProductId}` : "/products"}
                   className="rounded-full bg-primary px-4 py-2 text-[10px] text-background font-bold transition hover:opacity-90"
                 >
                   تهیه دست‌ریز
@@ -430,9 +439,12 @@ export default function FeaturedSection() {
 
           <FadeUp delay={0.15}>
             <div className="pt-3 flex flex-wrap items-center justify-center gap-3">
-              <button className="rounded-full bg-background px-6 py-2.5 text-xs font-bold text-primary transition hover:scale-[1.02] active:scale-[0.98] cursor-pointer shadow-sm">
-                درخواست مشاوره اختصاصی
-              </button>
+              <Link
+                href="/about"
+                className="rounded-full bg-background px-6 py-2.5 text-xs font-bold text-primary transition hover:scale-[1.02] active:scale-[0.98] shadow-sm"
+              >
+                داستان و مشاوره رویال
+              </Link>
               <Link
                 href="/products"
                 className="rounded-full border border-background/20 px-6 py-2.5 text-xs font-bold text-background transition hover:bg-background/10"

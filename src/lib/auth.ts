@@ -6,7 +6,7 @@ import * as schema from "@/db/schema";
 
 export const auth = betterAuth({
   database: drizzleAdapter(db, {
-    provider: "sqlite",
+    provider: "pg",
     schema,
   }),
 
@@ -19,10 +19,8 @@ export const auth = betterAuth({
       role: {
         type: "string",
         defaultValue: "user",
-        returned: true, // ← include it in the session/response
+        returned: true,
       },
-      // add whatever other columns you want here later
-      // someCustomField: { type: "string", returned: true }
     },
   },
 });
