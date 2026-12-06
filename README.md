@@ -1,43 +1,22 @@
-# HouseHouse of Royal (`perfume-shop`)of Royal (`perfume-shop`)
+# House of Royal (`perfume-shop`)
 
-A full-stack luxury fragrance & decant e-commerce platform (**House of Royal / عطر رویال**) built with Next.js 16 (App Router), React 19, TypeScript, Drizzle ORM, PostgreSQL, Better Auth, and S3-compatible object storage (RustFS).
+A full-stack luxury fragrance & decant e-commerce platform (**House of Royal / عطر رویال**) engineered with **Next.js 16 (App Router)**, **React 19**, **TypeScript**, **PostgreSQL 16**, **Drizzle ORM**, **Better Auth**, and **RustFS** (S3-compatible object storage).
 
-Designed with a Persian (`dir="rtl"`) luxury editorial storefront, transactional checkout, customer dashboard, and role-gated studio admin panel, packaged for single-command Docker Compose deployment and automated CI verification.
-
----
-
-## Key Highlights & Engineering Decisions
-
-- **Server-Authoritative Transactional Checkout (`src/app/actions/order.ts`):**
-  - Validates Persian shipping details, 11-digit mobile numbers (`09...`), and 10-digit postal codes with **Zod**.
-  - Inside a single `db.transaction`, re-fetches authoritative `cartItem` + `product` prices from PostgreSQL (ignoring client-submitted totals), atomically decrements product stock (`gte(product.stock, item.quantity)`), snapshots purchased items into `orderItem`, and clears the cart.
-- **Role-Based Access Control (`src/lib/session.ts`, `src/app/admin/layout.tsx`):**
-  - Enforces authentication and `role === "admin"` checks in both server layouts and every admin Server Action (`products`, `sliders`, `orders`, `members`).
-- **S3-Compatible Media Pipeline (`src/lib/s3.ts`, `src/lib/images.ts`):**
-  - Uploads validated image files (`jpeg`, `png`, `webp`, `avif`, max 5 MB) with UUID-prefixed keys to **RustFS** (S3 API via `@aws-sdk/client-s3`), cleans up replaced/deleted assets, and resolves both raw S3 keys and external URLs cleanly through `resolveImageUrl`.
-- **Storefront Catalog & UX:**
-  - Server-rendered catalog (`/products`) with keyword search (`q`), gender & season filtering, and price/recency sorting via URL query parameters.
-  - Persistent user cart, wishlist, order history snapshots, and dynamic hero slider management.
-- **Quality & Deployment:**
-  - Automated **Vitest** unit test suite, strict **ESLint** + **TypeScript** (`tsc --noEmit`), **GitHub Actions CI** (`.github/workflows/ci.yml`), and multi-stage **Docker Compose** stack with zero external image registry dependencies.
-
----
-A full-stack luxury fragrance & decant e-commerce platform (**House of Royal / عطر رویال**) built with Next.js 16 (App Router), React 19, TypeScript, Drizzle ORM, PostgreSQL, Better Auth, and S3-compatible object storage (RustFS).
-
-Designed with a Persian (`dir="rtl"`) luxury editorial storefront, server-authoritative transactional checkout, customer dashboard, and role-gated studio admin panel, packaged for single-command Docker Compose deployment and automated CI verification.
+Built from the ground up with a Persian (`dir="rtl"`) editorial luxury storefront, server-authoritative transactional checkout, customer account dashboard, and a role-gated Studio Admin panel—packaged for reproducible multi-stage Docker Compose deployment and automated CI verification.
 
 ---
 
-## Screenshots & Live Demo
+## Screenshots
 
-> **Live Demo:** _Add your deployed URL here (e.g., `https://royalperfume.example.com`)_
+| Storefront Hero Carousel | Fragrance Catalog & Filtering |
+| :---: | :---: |
+| ![Storefront Hero Carousel](public/screenshots/Pasted%202026-12-06%20at%209.21.24%20AM.png) | ![Fragrance Catalog](public/screenshots/Pasted%202026-12-06%20at%209.22.27%20AM.png) |
+| *RTL editorial hero carousel backed by admin-managed `slider_item` records* | *SSR catalog (`/products`) with keyword search, gender/season filters & sorting* |
 
-<!-- Drop captured screenshots into `docs/screenshots/` and uncomment the table below -->
-<!--
-| Storefront Hero | Fragrance Catalog | Checkout Flow | Studio Admin |
-| :---: | :---: | :---: | :---: |
-| ![Hero](docs/screenshots/hero.png) | ![Catalog](docs/screenshots/catalog.png) | ![Checkout](docs/screenshots/checkout.png) | ![Admin](docs/screenshots/admin.png) |
--->
+| Product Detail Page | Studio Admin Dashboard |
+| :---: | :---: |
+| ![Product Detail Page](public/screenshots/Pasted%202026-12-06%20at%209.24.08%20AM.png) | ![Studio Admin Dashboard](public/screenshots/Pasted%202026-12-06%20at%209.23.21%20AM.png) |
+| *Bottle metadata, olfactory story tabs, stock badge, wishlist & cart controls* | *Role-gated `/admin` workspace with KPIs, low-stock alerts & recent orders* |
 
 ---
 
@@ -45,29 +24,49 @@ Designed with a Persian (`dir="rtl"`) luxury editorial storefront, server-author
 
 ```mermaid
 flowchart LR
-  Browser["Browser (RTL Storefront & Admin UI)"] --> NextApp["Next.js 16 App Router (Server Components & Actions)"]
-  NextApp -->|"Drizzle ORM"| Postgres[("PostgreSQL 16")]
+  Browser["Browser (RTL Storefront & Studio Admin)"] --> NextApp["Next.js 16 App Router (SSR + Server Actions)"]
+  NextApp -->|"Drizzle ORM (SQL & Transactions)"| Postgres[("PostgreSQL 16")]
   NextApp -->|"Better Auth (Cookies & RBAC)"| Postgres
-  NextApp -->|"@aws-sdk/client-s3 (Upload/Delete)"| RustFS[("RustFS S3 Storage")]
-  Browser -->|"Public Read Image URLs"| RustFS
+  NextApp -->|"@aws-sdk/client-s3 (S3_INTERNAL_ENDPOINT)"| RustFS[("RustFS S3 Storage")]
+  Browser -->|"Public Read Asset URLs (S3_ENDPOINT)"| RustFS
 ```
 
 ---
 
-## Key Highlights & Engineering Decisions
+## Engineering Highlights & Technical Decisions
 
-- **Server-Authoritative Transactional Checkout (`src/app/actions/order.ts`):**
-  - Validates Persian shipping details, 11-digit mobile numbers (`09...`), and 10-digit postal codes with **Zod**.
-  - Inside a single `db.transaction`, re-fetches authoritative `cartItem` + `product` prices from PostgreSQL (ignoring client-submitted totals), atomically decrements product stock (`gte(product.stock, item.quantity)`), snapshots purchased items into `orderItem`, and clears the cart.
-- **Role-Based Access Control (`src/lib/session.ts`, `src/app/admin/layout.tsx`):**
-  - Enforces authentication and `role === "admin"` checks in both server layouts and every admin Server Action (`products`, `sliders`, `orders`, `members`).
-- **S3-Compatible Media Pipeline (`src/lib/s3.ts`, `src/lib/images.ts`):**
-  - Validates uploaded image files (`jpeg`, `png`, `webp`, `avif`, max 5 MB), assigns UUID-prefixed keys in **RustFS** (`@aws-sdk/client-s3`), cleans up replaced/deleted assets, and resolves both raw S3 keys and external URLs cleanly through `resolveImageUrl`.
-- **Storefront Catalog & UX:**
-  - Server-rendered catalog (`/products`) with keyword search (`q`), gender & season filtering, and price/recency sorting via URL query parameters.
-  - Persistent user cart, wishlist, order history snapshots, and dynamic hero slider management.
-- **Quality & Deployment:**
-  - Automated **Vitest** unit test suite, strict **ESLint** + **TypeScript** (`tsc --noEmit`), **GitHub Actions CI** (`.github/workflows/ci.yml`), and multi-stage **Docker Compose** stack with zero external image registry dependencies.
+- **Server-Authoritative Transactional Checkout (`src/app/actions/order.ts`)**
+  - Validates Persian shipping fields, 11-digit Iranian mobile numbers (`09...`), and 10-digit postal codes using **Zod** (`src/lib/validation.ts`).
+  - Executes checkout inside a single `db.transaction`: re-fetches authoritative `cart_item` + `product` prices from PostgreSQL (ignoring client-submitted totals), atomically verifies and decrements inventory via conditional SQL (`gte(product.stock, item.quantity)`), snapshots purchased line items (`snapshotName`, `snapshotBrand`, `snapshotImage`, `snapshotVolumeMl`, `priceAtPurchase`) so historical invoices remain immutable, and clears the user's cart.
+- **Defense-in-Depth Role-Based Access Control (`src/lib/session.ts`, `src/app/admin/layout.tsx`)**
+  - Enforces authentication and `role === "admin"` authorization via `requireUser()` and `requireAdmin()` across both server layouts and every mutating Server Action (`orders`, `products`, `sliders`, `members`).
+- **Dual-Endpoint S3 Media Pipeline (`src/lib/s3.ts`, `src/lib/images.ts`)**
+  - Supports separate internal Docker network routing (`S3_INTERNAL_ENDPOINT`, e.g., `http://storage:9000`) for server-side uploads/deletes and public browser delivery (`S3_ENDPOINT` / `S3_PUBLIC_URL`).
+  - Validates uploaded files (`image/jpeg`, `image/png`, `image/webp`, `image/avif`, max 5 MB), assigns collision-safe keys, deletes orphaned S3 objects when products or sliders are updated/removed, and safely resolves both S3 keys and external URLs via `resolveImageUrl`.
+- **URL-Driven SSR Catalog & RTL Design System (`src/app/products`, `src/lib/validation.ts`)**
+  - Catalog search (`q`), gender (`men` | `women` | `unisex`), season (`spring` | `summer` | `autumn` | `winter` | `all-season`), and sorting (`newest` | `price-asc` | `price-desc`) are normalized on the server from URL search parameters for shareable, bookmarkable state.
+  - Styled with Tailwind CSS v4, Framer Motion animations, and local `@fontsource/vazirmatn` Persian typography.
+- **Reproducible Docker Stack & CI Parity (`Dockerfile`, `docker-compose.yml`, `.github/workflows/ci.yml`)**
+  - Uses a 4-stage `Dockerfile` (`deps` → `migrator` → `builder` → `runner`) producing a minimal non-root Next.js `standalone` image.
+  - Automatically initializes PostgreSQL 16, RustFS, public-read bucket policies (`storage-init`), and Drizzle SQL migrations (`migrate`), with an isolated `seed` Compose profile so restarts never overwrite live data.
+
+---
+
+## Core Features
+
+### Customer Storefront
+- **Editorial Landing Page (`/`):** Dynamic hero slider carousel, curated featured collections, and brand story (`/about`).
+- **Searchable Catalog (`/products` & `/products/[id]`):** Multi-facet filtering, price/recency sorting, stock visibility, and detailed fragrance breakdowns.
+- **Cart, Wishlist & Checkout (`/cart`, `/checkout/success`):** Persistent PostgreSQL-backed cart and wishlist with Cash-on-Delivery order placement.
+- **Customer Dashboard (`/dashboard`):** Profile overview, saved wishlist items, and historical order invoices with item snapshots.
+- **Authentication (`/login`):** Session-cookie sign-in and sign-up powered by Better Auth.
+
+### Studio Admin Panel (`/admin`)
+- **Overview Dashboard (`/admin`):** Live KPI summary (users, catalog count, orders), low-stock inventory warnings, and latest orders.
+- **Product Management (`/admin/products`):** Full CRUD for fragrances with S3 image upload and automatic cleanup.
+- **Hero Slider Management (`/admin/sliders`):** Configure landing page carousel slides, copy, ordering, active status, and linked products.
+- **Order Fulfillment (`/admin/orders`):** Inspect customer shipping details and transition order statuses (`pending`, `processing`, `paid`, `shipped`, `delivered`, `cancelled`).
+- **Member & Diagnostics Views (`/admin/members`, `/admin/diagnostics`):** Manage user roles/accounts and verify runtime system health.
 
 ---
 
@@ -75,181 +74,145 @@ flowchart LR
 
 | Layer | Technology |
 | --- | --- |
-| **Framework & UI** | Next.js 16.2 (App Router, `standalone` output), React 19, TypeScript |
-| **Styling & Motion** | Tailwind CSS v4, Framer Motion, `@fontsource/vazirmatn` |
-| **Database & ORM** | PostgreSQL 16, Drizzle ORM (`drizzle-kit` migrations) |
-| **Authentication** | Better Auth (session cookies, role-based access) |
+| **Framework & Runtime** | Next.js 16.2 (App Router, `standalone` output), React 19, TypeScript 5 |
+| **Styling & Motion** | Tailwind CSS v4, Framer Motion 12, `@fontsource/vazirmatn` |
+| **Database & ORM** | PostgreSQL 16, Drizzle ORM (`drizzle-kit` SQL migrations) |
+| **Authentication** | Better Auth 1.6 (HTTP-only session cookies, credential auth, RBAC) |
 | **Object Storage** | RustFS (S3-compatible) + `@aws-sdk/client-s3` |
-| **Validation & State** | Zod, Zustand |
-| **Testing & CI** | Vitest, ESLint, `tsc --noEmit`, GitHub Actions |
-| **Containers** | Docker multi-stage `Dockerfile`, Docker Compose |
-| Layer | Technology |
-| --- | --- |
-| **Framework & UI** | Next.js 16.2 (App Router, `standalone` output), React 19, TypeScript |
-| **Styling & Motion** | Tailwind CSS v4, Framer Motion, `@fontsource/vazirmatn` |
-| **Database & ORM** | PostgreSQL 16, Drizzle ORM (`drizzle-kit` migrations) |
-| **Authentication** | Better Auth (session cookies, role-based access) |
-| **Object Storage** | RustFS (S3-compatible) + `@aws-sdk/client-s3` |
-| **Validation & State** | Zod, Zustand |
-| **Testing & CI** | Vitest, ESLint, `tsc --noEmit`, GitHub Actions |
-| **Containers** | Docker multi-stage `Dockerfile`, Docker Compose |
+| **Validation & State** | Zod 4 (env, forms, actions), Zustand 5 |
+| **Testing & Quality** | Vitest 5, ESLint 9, `tsc --noEmit`, GitHub Actions |
+| **Containerization** | Multi-stage Docker & Docker Compose |
 
 ---
 
-## Project StructureProject Structure
+## Database Schema Overview
+
+Defined in [`src/db/schema.ts`](src/db/schema.ts) and managed via Drizzle migrations in [`drizzle/`](drizzle/):
+
+- **Auth & RBAC:** `user` (`role`: `"user" | "admin"`), `session`, `account`, `verification`
+- **Catalog & Merchandising:** `product` (price, stock, brand, gender, season, `volume_ml`, S3 image key), `slider_item`
+- **Shopping & Fulfillment:** `cart_item`, `wishlist_item`, `order` (shipping details + status), `order_item` (price & product snapshot fields)
+
+---
+
+## Project Structure
 
 ```text
 src/
+├── env.ts                    # Zod-validated runtime environment configuration
 ├── app/
-│   ├── actions/          # Checkout, order status, wishlist, member Server Actions
-│   ├── admin/            # Role-gated Studio Admin (products, orders, sliders, members, diagnostics)
-│   ├── api/auth/         # Better Auth catch-all route handler
-│   ├── cart/             # Persistent cart & Cash-on-Delivery checkout
-│   ├── checkout/success/ # Order confirmation page
-│   ├── dashboard/        # Customer profile, wishlist, and historic order invoices
-│   ├── products/         # SSR catalog (search/filter/sort) + product detail pages
-│   └── login/            # Auth portal (sign-in & sign-up)
-├── components/           # Storefront UI (Navbar, Hero, Featured collections, Footer)
+│   ├── actions/              # Checkout, order status & member Server Actions
+│   ├── admin/                # Role-gated Studio Admin (products, orders, sliders, members, diagnostics)
+│   ├── api/auth/             # Better Auth catch-all API route handler
+│   ├── about/                # Brand story page
+│   ├── cart/                 # Persistent cart & Cash-on-Delivery checkout
+│   ├── checkout/success/     # Order confirmation page
+│   ├── dashboard/            # Customer profile, wishlist & order history
+│   ├── login/                # Sign-in & registration portal
+│   └── products/             # SSR catalog (search/filter/sort) & product detail pages
+├── components/               # Storefront UI (Navbar, Hero, Featured, AuthGatewayModal, Footer)
 ├── db/
-│   ├── index.ts          # PostgreSQL + Drizzle client
-│   ├── schema.ts         # Users, sessions, products, cart, wishlist, orders, sliders
-│   └── seed.ts           # Deterministic demo catalog, orders, and accounts seeder
+│   ├── index.ts              # PostgreSQL + Drizzle client
+│   ├── schema.ts             # Relational schema definitions
+│   └── seed.ts               # Deterministic seeder (users, S3 images, products, sliders, orders)
 └── lib/
-    ├── __tests__/        # Vitest unit tests (images, session guards, validation/totals)
-    ├── auth.ts           # Better Auth + Drizzle PostgreSQL adapter
-    ├── env.ts            # Environment variable accessor
-    ├── images.ts         # S3 key extraction & URL resolver
-    ├── s3.ts             # Shared S3Client, upload & delete helpers
-    ├── session.ts        # Server session & admin role guards
-    └── validation.ts     # Shared Zod schemas & catalog/order pure helpers
-```
-```text
-src/
-├── app/
-│   ├── actions/          # Checkout, order status, wishlist, member Server Actions
-│   ├── admin/            # Role-gated Studio Admin (products, orders, sliders, members, diagnostics)
-│   ├── api/auth/         # Better Auth catch-all route handler
-│   ├── cart/             # Persistent cart & Cash-on-Delivery checkout
-│   ├── checkout/success/ # Order confirmation page
-│   ├── dashboard/        # Customer profile, wishlist, and historic order invoices
-│   ├── products/         # SSR catalog (search/filter/sort) + product detail pages
-│   └── login/            # Auth portal (sign-in & sign-up)
-├── components/           # Storefront UI (Navbar, Hero, Featured collections, Footer)
-├── db/
-│   ├── index.ts          # PostgreSQL + Drizzle client
-│   ├── schema.ts         # Users, sessions, products, cart, wishlist, orders, sliders
-│   └── seed.ts           # Deterministic demo catalog, orders, and accounts seeder
-└── lib/
-    ├── __tests__/        # Vitest unit tests (images, session guards, validation/totals)
-    ├── auth.ts           # Better Auth + Drizzle PostgreSQL adapter
-    ├── env.ts            # Environment variable accessor
-    ├── images.ts         # S3 key extraction & URL resolver
-    ├── s3.ts             # Shared S3Client, upload & delete helpers
-    ├── session.ts        # Server session & admin role guards
-    └── validation.ts     # Shared Zod schemas & catalog/order pure helpers
+    ├── __tests__/            # Vitest unit tests (images, session guards, validation & totals)
+    ├── auth.ts               # Better Auth server config with Drizzle adapter
+    ├── auth-client.ts        # Better Auth client helper
+    ├── images.ts             # S3 key extraction & URL resolver
+    ├── s3.ts                 # Shared S3Client, upload validation & delete helpers
+    ├── session.ts            # Server session & admin role guards
+    └── validation.ts         # Shared Zod schemas, catalog filter normalizer & order math
 ```
 
 ---
 
-## QuickQuick Start: Production Stack (Docker Compose)Start: Production Stack (Docker Compose)
+## Getting Started
 
-BuildBuild andand runrun the entire stack (PostgreSQL, RustFS S3 storage + bucket initializer, Drizzle migrations, and the Next.js standalone server) directly from source on any server:entire stack (PostgreSQL, RustFS S3 storage + bucket initializer, Drizzle migrations, and the Next.js standalone server) directly from source on any server:
+### Option 1: Local Development (`pnpm dev` + Dockerized Infra)
 
-```bash
-git clone https://github.com/Arshia3464/perfume-shop.git
-cd perfume-shop
-
-cp .env.production.example .env
-# Edit .env: set BETTER_AUTH_SECRET (`openssl rand -base64 32`), APP_URL, S3_PUBLIC_URL, and passwords
-
-docker compose up -d --build
-```
-
-OptionallyPopulate populatethe thedatabase database with sample perfumes, hero sliders, orders, and demo users:with sample perfumes, hero sliders, orders, and demo users:
-
-```bash
-dockerdocker compose run --rm seedcompose run --rm seed
-```
-
-> **Seeded Demo Accounts** (password for all seeded accounts: `admin123456`):
-> - **Admin:** `admin@example.com`
-> - **Customer:** `sara@example.com`
-SeededDemoAccountsAllseededaccountssharepassword**`admin123456`**|Role | Email | Notes |
-| --- | --- | --- |
-| `admin` | `admin@com` | Full access to `/admin` Studio || `user` | `sara@example.com` | Customer with cart, wishlist & orders |
-| `user` | `kian@example.com` | Customer with active order & cart |
-| `user` | `elena@example.com` | Customer with shipped order & wishlist |*(Additional seeded customer accounts: `navid@example.com`, `mahan@example.com`, `negar@example.com`, `reza@example.com`.)*
-
----
-
-#### LocalLocal DevelopmentDevelopment Setup
-
-ForFor locallocal iterationiteration withwith hothot reloadreload (`pnpm(`pnpm dev`)dev`) backedbacked byby containerizedcontainerized PostgresPostgres andand RustFSRustFS:
+Run PostgreSQL 16 and RustFS in containers while iterating locally with Next.js hot reload:
 
 1. **Install dependencies:**
    ```bash
-   
    pnpm install
-   install
    ```
 
-22. **Configure**Configure environmentenvironment variables:**
-   ```bash
-   cp .env.example .env
-   ```variables:**
+2. **Configure environment variables:**
    ```bash
    cp .env.example .env
    ```
 
-3.3. **Start local**Start local database && RustFSRustFS storagestorage:**
+3. **Start PostgreSQL & RustFS (with automatic public-read bucket initialization):**
    ```bash
    docker compose -f docker-compose.dev.yml up -d
    ```
 
-4. **Run database migrations & seed sample data:**
+4. **Apply database migrations and seed sample data:**
    ```bash
-   
    pnpm run db:migrate
    pnpm run db:seed
-   
    ```
 
-55. **Start**Start the developmentdevelopment serverserver:**
+5. **Start the development server:**
    ```bash
-   pnpm**
-   ```bash
-   pnpm runrun dev
+   pnpm run dev
    ```
-   Opendev
-   ```
-   Open [http://localhost:3000](http://localhost:3000) in your browser. RustFS web console is available at [http://localhost:9001](http://localhost:9001[http://localhost:3000](http://localhost:3000) in your browser. RustFS web console is available at [http://localhost:9001](http://localhost:9001).
+   - Storefront: `http://localhost:3000`
+   - RustFS Web Console: `http://localhost:9001`
 
 ---
 
-#### ScriptsScripts && VerificationVerification
+### Option 2: Full Production Stack (Docker Compose)
+
+Build and run the complete containerized stack (PostgreSQL 16, RustFS, bucket initializer, Drizzle migrator, and the Next.js standalone server) with zero external registry dependencies:
+
+```bash
+cp .env.production.example .env
+# Edit .env: set BETTER_AUTH_SECRET (e.g. `openssl rand -base64 32`), APP_URL, S3_PUBLIC_URL, and credentials
+
+docker compose up -d --build
+```
+
+Optionally populate the database and RustFS bucket with curated perfumes, hero sliders, orders, and demo accounts:
+
+```bash
+docker compose run --rm seed
+```
+
+---
+
+## Seeded Demo Accounts
+
+Running `db:seed` creates deterministic test accounts (shared password for all seeded accounts: **`admin123456`**):
+
+| Role | Email | Description |
+| --- | --- | --- |
+| `admin` | `admin@example.com` | Full access to `/admin` Studio dashboard |
+| `user` | `sara@example.com` | Customer with seeded cart, wishlist & orders |
+| `user` | `kian@example.com` | Customer with active order & cart |
+| `user` | `elena@example.com` | Customer with shipped order & wishlist |
+
+*(Additional seeded customer accounts: `navid@example.com`, `mahan@example.com`, `negar@example.com`, `reza@example.com`.)*
+
+---
+
+## Scripts, Testing & CI
 
 | Command | Description |
 | --- | --- |
 | `pnpm run dev` | Start Next.js development server |
 | `pnpm run build` | Build production bundle (`output: "standalone"`) |
+| `pnpm run start` | Start production Next.js server |
 | `pnpm run lint` | Run ESLint across the codebase |
 | `pnpm run typecheck` | Run TypeScript compiler check (`tsc --noEmit`) |
-| `pnpm run test` | Run Vitest unit test suite |
-| `pnpm run db:generate` | Generate Drizzle SQL migrations |
+| `pnpm run test` | Run Vitest unit test suite (`src/lib/__tests__`) |
+| `pnpm run db:generate` | Generate Drizzle SQL migration files |
 | `pnpm run db:migrate` | Apply Drizzle migrations to `DATABASE_URL` |
-| `pnpm run db:seed` | Seed demo products, sliders, users, and orders |
-| Command | Description |
-| --- | --- |
-| `pnpm run dev` | Start Next.js development server |
-| `pnpm run build` | Build production bundle (`output: "standalone"`) |
-| `pnpm run lint` | Run ESLint across the codebase |
-| `pnpm run typecheck` | Run TypeScript compiler check (`tsc --noEmit`) |
-| `pnpm run test` | Run Vitest unit test suite |
-| `pnpm run db:generate` | Generate Drizzle SQL migrations |
-| `pnpm run db:migrate` | Apply Drizzle migrations to `DATABASE_URL` |
-| `pnpm run db:seed` | Seed demo products, sliders, users, and orders |
+| `pnpm run db:studio` | Open Drizzle Studio database inspector |
+| `pnpm run db:seed` | Seed demo users, S3 assets, products, sliders & orders |
 
-CI automatically runs `lint`, `typecheck`, `test`, `db:migrate` (against PostgreSQL 16), and `NODE_ENV=production CI automatically runs `lint`, `typecheck`, `test`, `db:migrate` (against PostgreSQL 16), and `NODE_ENV=production pnpm run build` on every push and pull request to `main`.build` on every push and pull request to `main`.
+On every push and pull request to `main`, [GitHub Actions CI](.github/workflows/ci.yml) runs `lint`, `typecheck`, `test`, `db:migrate` (against a live PostgreSQL 16 service), and a full `NODE_ENV=production pnpm run build`.
 
 ---
 
@@ -257,27 +220,12 @@ CI automatically runs `lint`, `typecheck`, `test`, `db:migrate` (against Postgre
 
 See [`.env.example`](.env.example) (local development) and [`.env.production.example`](.env.production.example) (Docker Compose production):
 
-- `DATABASE_URL` — PostgreSQL connection string
-- `BETTER_AUTH_SECRET` — Secret key (`32+` chars) for signing auth tokens
-- `BETTER_AUTH_URL` — Public application origin (e.g. `http://localhost:3000`)
-- `S3_ENDPOINT` — Public/reachable URL of RustFS or any S3-compatible endpoint
-- `S3_ACCESS_KEY` / `S3_SECRET_KEY` — S3 credentials
-- `S3_BUCKET_NAME` — Target bucket name (default: `perfumes`)
----
-
-## Environment Variables
-
-See [`.env.example`](.env.example) (local development) and [`.env.production.example`](.env.production.example) (Docker Compose production):
-
-- `DATABASE_URL` — PostgreSQL connection string
-- `BETTER_AUTH_SECRET` — Secret key (`32+` chars) for signing auth tokens
-- `BETTER_AUTH_URL` — Public application origin (e.g. `http://localhost:3000`)
-- `S3_ENDPOINT` — Public/reachable URL of RustFS or any S3-compatible endpoint
-- `S3_ACCESS_KEY` / `S3_SECRET_KEY` — S3 credentials
-- `S3_BUCKET_NAME` — Target bucket name (default: `perfumes`)
-
----
-
-## License
-
-Distributed under the MIT License.
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | PostgreSQL connection string |
+| `BETTER_AUTH_SECRET` | `32+` char secret for signing Better Auth sessions |
+| `BETTER_AUTH_URL` | Public application origin (e.g. `http://localhost:3000`) |
+| `S3_ENDPOINT` | Public/browser-reachable RustFS or S3-compatible endpoint |
+| `S3_INTERNAL_ENDPOINT` | Optional internal Docker network URL used by Node for uploads/deletes |
+| `S3_ACCESS_KEY` / `S3_SECRET_KEY` | S3 storage credentials |
+| `S3_BUCKET_NAME` | Target S3 bucket name (default: `perfumes`) |
