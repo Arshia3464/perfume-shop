@@ -239,7 +239,7 @@ export default function Navbar({ user, brandEn = "ROYAL" }: Props) {
                       onClick={() => setIsOpen(false)}
                       className="flex items-center justify-between text-accent font-medium text-sm py-3.5 border-b border-foreground/5 transition active:bg-secondary/20 px-2 rounded-lg"
                     >
-                      <span className="tracking-wide">پنل مدیریت استودیو</span>
+                      <span className="tracking-wide">پنل مدیریت</span>
                       <IoChevronBackOutline className="w-3.5 h-3.5 text-accent/60" />
                     </Link>
                   </motion.div>
@@ -262,7 +262,7 @@ export default function Navbar({ user, brandEn = "ROYAL" }: Props) {
                     onClick={() => setIsOpen(false)}
                     className="flex items-center justify-center w-full py-3 rounded-xl bg-primary text-background text-xs font-semibold tracking-widest uppercase transition active:opacity-90 shadow-xs"
                   >
-                    ورود به تالار کاربری
+                    ورود به حساب کاربری
                   </Link>
                 )}
               </motion.div>

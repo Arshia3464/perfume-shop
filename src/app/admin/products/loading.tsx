@@ -16,7 +16,7 @@ export default function GlobalAdminLoading() {
       {/* Understated Sensory Typography */}
       <div className="space-y-1">
         <p className="text-sm font-light text-[var(--foreground)] tracking-wide">
-          در حال بارگذاری داده‌های استودیو...
+          در حال بارگذاری محصولات...
         </p>
         <p className="text-[10px] uppercase tracking-widest text-[var(--foreground)]/30 font-light">
           ROYAL Archive Engine

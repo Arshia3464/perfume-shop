@@ -173,11 +173,10 @@ export default function SlidersClient({
             <span>Showcase Editorial Control</span>
           </div>
           <h1 className="text-2xl font-light tracking-tight text-[var(--foreground)]">
-            بنرهای اسلایدر اصلی
+            اسلایدرهای صفحه اصلی
           </h1>
           <p className="text-xs text-[var(--foreground)]/40 font-light">
-            مدیریت، چینش ردیف و بیانیه‌های تصویری ویترین صفحه نخست استودیو
-            ROYAL.
+            مدیریت بنرها، ترتیب نمایش و لینک محصولات در صفحه اول.
           </p>
         </div>
 
@@ -301,8 +300,8 @@ export default function SlidersClient({
               setForm={setForm}
               products={Products}
               onSubmit={handleUpdate}
-              title="اصلاح شناسنامه بنر ویترین"
-              subtitle="جایگزینی تصاویر بوم آرشیو، اولویت چینش ردیف و متن نمایشی اسلاید."
+              title="ویرایش اسلاید"
+              subtitle="تغییر تصویر، ترتیب نمایش، محصول متصل و متن اسلاید."
               isSubmitting={isSubmitting}
               errorMsg={errorMsg}
             />

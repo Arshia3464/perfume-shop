@@ -29,11 +29,9 @@ export default async function AdminOrdersPage() {
   return (
     <div className="space-y-6 w-full">
       <div>
-        <h1 className="text-xl font-black tracking-tight">
-          نظارت بر سفارش‌های استودیو رویال
-        </h1>
+        <h1 className="text-xl font-black tracking-tight">مدیریت سفارش‌ها</h1>
         <p className="text-xs text-muted-foreground mt-1">
-          بررسی فاکتورها، فیلترینگ هوشمند و تغییر وضعیت لجیستیک توزیع کشور
+          بررسی جزئیات سفارش‌ها و به‌روزرسانی وضعیت ارسال
         </p>
       </div>
 

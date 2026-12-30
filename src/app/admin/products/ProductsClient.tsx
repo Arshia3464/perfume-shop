@@ -66,10 +66,10 @@ export default function ProductsClient({
             <span>Inventory Management</span>
           </div>
           <h1 className="text-2xl font-light tracking-tight text-[var(--foreground)]">
-            آرشیو جامع محصولات
+            مدیریت محصولات
           </h1>
           <p className="text-xs text-[var(--foreground)]/40 font-light">
-            کنترل و ویرایش عطرها، سطح موجودی و دکانت‌های استودیو ROYAL.
+            افزودن، ویرایش و مدیریت قیمت و موجودی محصولات فروشگاه.
           </p>
         </div>
 
@@ -514,10 +514,10 @@ function EditProductForm({
     >
       <div>
         <h2 className="text-lg font-light text-[var(--foreground)] tracking-tight">
-          ویرایش شناسنامه عطر
+          ویرایش محصول
         </h2>
         <p className="text-[11px] text-[var(--foreground)]/40 font-light mt-0.5">
-          اصلاح مشخصات ساختاری، موجودی انبار و بیانیه بویایی رایحه.
+          ویرایش مشخصات، قیمت، موجودی و توضیحات محصول.
         </p>
       </div>
 
@@ -694,7 +694,7 @@ function EditProductForm({
       >
         <FiCheck className="w-4 h-4" />
         <span>
-          {isSubmitting ? "در حال به‌روزرسانی..." : "ذخیره تغییرات شناسنامه"}
+          {isSubmitting ? "در حال ذخیره..." : "ذخیره تغییرات"}
         </span>
       </button>
       <button

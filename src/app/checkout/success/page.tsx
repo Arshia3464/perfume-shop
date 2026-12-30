@@ -34,8 +34,8 @@ function CheckoutSuccessContent() {
             سفارش شما با موفقیت ثبت شد
           </h1>
           <p className="text-xs text-muted-foreground leading-relaxed max-w-xs mx-auto">
-            رایحه ملوکانه انتخابی شما در صف پردازش قرار گرفت. محموله در
-            بسته‌بندی ویژه کارشناسی ارسال خواهد شد.
+            سفارش شما با موفقیت ثبت شد و در صف آماده‌سازی قرار گرفت. پس از ارسال
+            اطلاع‌رسانی خواهد شد.
           </p>
         </div>
 

@@ -27,8 +27,8 @@ import { FiUser, FiShoppingBag, FiHeart } from "react-icons/fi";
 
 // Elegant Persian structural dictionaries
 const roleMap: Record<string, string> = {
-  admin: "نمایشگاه‌دار رسمی (مدیر)",
-  user: "عضو ویژه کلکسیون عطر",
+  admin: "مدیر فروشگاه",
+  user: "کاربر عادی",
 };
 
 const statusMap: Record<
@@ -75,7 +75,7 @@ export default async function DashboardPage() {
       >
         <IoShieldCheckmarkOutline className="w-10 h-10 text-accent/60 animate-pulse" />
         <p className="text-sm font-medium text-neutral-500">
-          جهت دسترسی به صندوقچه شخصی خود، ابتدا وارد شوید.
+          برای دسترسی به حساب کاربری، ابتدا وارد شوید.
         </p>
         <Link
           href="/login"
@@ -154,14 +154,14 @@ export default async function DashboardPage() {
 
           <div className="space-y-2 max-w-xl">
             <span className="text-[10px] uppercase tracking-[0.25em] text-accent font-bold block">
-              پنل اختصاصی خانه عطر عتیق
+              حساب کاربری
             </span>
             <h1 className="text-2xl md:text-4xl font-black text-primary">
               خوش آمدید، {session.user.name}
             </h1>
             <p className="text-xs md:text-sm text-neutral-500 leading-6 font-medium">
-              اینجا آرشیو و صندوقچه شخصی روایح متمایز شماست؛ مجموعه‌ای نفیس که
-              بر اساس هویت و اصالت منحصر به‌فردتان گردهم آمده است.
+              در این بخش می‌توانید سبد خرید، لیست علاقه‌مندی‌ها و وضعیت سفارش‌های
+              خود را مشاهده و پیگیری کنید.
             </p>
             {/* Secure Luxury Minimalist Logout Action Trigger Button */}
             <form action={handleSignOutAction} className="shrink-0 z-20">
@@ -185,7 +185,7 @@ export default async function DashboardPage() {
           >
             <div className="space-y-2">
               <p className="text-xs font-bold text-neutral-400 group-hover:text-primary transition-colors">
-                بایگانی سفارشات گالری ←
+                سفارش‌های من ←
               </p>
               <div className="flex items-baseline gap-1">
                 <p className="text-2xl md:text-3xl font-black text-primary">
@@ -250,7 +250,7 @@ export default async function DashboardPage() {
               <div className="flex items-center gap-2">
                 <IoBagHandleOutline className="w-4 h-4 text-accent" />
                 <h2 className="text-xs uppercase tracking-wider font-bold text-neutral-500">
-                  سبد خرید جاری (اقلام صندوقچه)
+                  سبد خرید شما
                 </h2>
               </div>
 
@@ -266,7 +266,7 @@ export default async function DashboardPage() {
             <div className="space-y-3">
               {cartItems.length === 0 ? (
                 <div className="text-center py-10 rounded-2xl border border-dashed border-foreground/30 bg-secondary/5 text-xs text-neutral-400">
-                  هیچ رایحه فعالی در سبد خرید مجلل شما یافت نشد.
+                  سبد خرید شما در حال حاضر خالی است.
                 </div>
               ) : (
                 cartItems.map((item) => {

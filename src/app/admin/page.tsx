@@ -37,10 +37,10 @@ export default async function AdminDashboardRootPage() {
           Overview
         </span>
         <h2 className="text-2xl font-light tracking-tight text-[var(--foreground)]">
-          میز کار کیوریتور استودیو ROYAL
+          داشبورد مدیریت
         </h2>
         <p className="text-xs text-[var(--foreground)]/40 font-light">
-          خلاصه وضعیت آماری ساختار انبار و تعاملات جاری کاربران گالری.
+          نمای کلی وضعیت فروشگاه، موجودی محصولات و آخرین سفارش‌ها.
         </p>
       </div>
 

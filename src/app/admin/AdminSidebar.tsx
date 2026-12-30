@@ -89,7 +89,7 @@ export default function AdminSidebar() {
                   ROYAL
                 </span>
                 <h1 className="text-xs font-bold text-foreground">
-                  پنل استودیو
+                  پنل مدیریت
                 </h1>
               </motion.div>
             ) : (

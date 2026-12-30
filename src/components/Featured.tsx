@@ -93,8 +93,8 @@ const FEATURES: Feature[] = [
   {
     id: "f3",
     icon: <IoShieldCheckmarkOutline className="w-5 h-5 text-accent" />,
-    title: "تضمین اصالت رویال",
-    body: "ارائه شناسنامه رسمی رایحه؛ تضمین عودت کامل وجه در صورت عدم مطابقت با اسانس کالا.",
+    title: "ضمانت اصالت کالا",
+    body: "تضمین ۱۰۰٪ اصالت تمامی عطرها با امکان بازگشت کامل وجه در صورت هرگونه مغایرت.",
   },
   {
     id: "f4",
@@ -334,7 +334,7 @@ export default function FeaturedSection({
           {/* Curatorial Notes Typography Layout */}
           <div className="flex flex-col gap-5 lg:col-span-6 max-w-xl mx-auto lg:mx-0">
             <FadeUp>
-              <SectionEyebrow>یادداشت کیوریتور خانه رویال</SectionEyebrow>
+              <SectionEyebrow>نگاه ما به انتخاب عطر</SectionEyebrow>
             </FadeUp>
 
             <FadeUp delay={0.05}>
@@ -436,15 +436,15 @@ export default function FeaturedSection({
         <div className="container relative z-10 mx-auto px-4 max-w-3xl text-center space-y-5">
           <FadeUp>
             <SectionEyebrow>
-              <span className="text-neutral-400">سفارشی‌سازی رایحه امضا</span>
+              <span className="text-neutral-400">مشاوره خرید عطر</span>
             </SectionEyebrow>
           </FadeUp>
 
           <FadeUp delay={0.05}>
             <h2 className="text-2xl md:text-4xl font-black text-background leading-tight">
-              رایحه امضای خود را
+              عطر مناسب خودتان را
               <br />
-              کشف کنید
+              پیدا کنید
             </h2>
           </FadeUp>
 

@@ -112,7 +112,7 @@ export default function ProductClient({
       setLoading(true);
       await addToCart(item.id, quantity);
       setSuccessNotification(
-        `تعداد ${quantity.toLocaleString("fa-IR")} عدد از این اثر با موفقیت به صندوقچه خرید شما افزوده شد.`,
+        `${quantity.toLocaleString("fa-IR")} عدد به سبد خرید اضافه شد.`,
       );
     } catch (err) {
       if (err instanceof Error && err.message === "INSUFFICIENT_STOCK") {
@@ -133,8 +133,8 @@ export default function ProductClient({
       setIsWishlisted(!isWishlisted);
       setSuccessNotification(
         !isWishlisted
-          ? "رایحه با موفقیت در آرشیو علاقه‌مندی‌های شما نشان شد."
-          : "رایحه از آرشیو محبوب شما حذف گردید.",
+          ? "به لیست علاقه‌مندی‌ها اضافه شد."
+          : "از لیست علاقه‌مندی‌ها حذف شد.",
       );
     } catch {
       setIsAuthModalOpen(true);
@@ -382,9 +382,7 @@ export default function ProductClient({
                   </button>
                 </div>
 
-                <p className="text-xs text-neutral-400">
-                  تعداد درخواستی سفارشی شما
-                </p>
+                <p className="text-xs text-neutral-400">تعداد</p>
               </div>
 
               <div className="flex gap-3">

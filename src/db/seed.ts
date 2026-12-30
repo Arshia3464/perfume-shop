@@ -692,7 +692,7 @@ async function main() {
     {
       id: "sld_01",
       productId: products[0].id,
-      text: "اونتوس؛ پادشاه بلامنازع روایح نیش در خانه رویال",
+      text: "کرید اونتوس؛ انتخاب کلاسیک و محبوب برای چهارفصل",
       image: aventusImg,
       order: 1,
       active: true,
@@ -708,7 +708,7 @@ async function main() {
     {
       id: "sld_03",
       productId: products[2].id,
-      text: "امبره لدر تام فورد؛ نهایت جسارت در یک شاهکار چرمی",
+      text: "امبره لدر تام فورد؛ رایحه‌ای گرم و چرمی برای شب",
       image: ombreLeatherImg,
       order: 3,
       active: true,

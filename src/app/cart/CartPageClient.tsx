@@ -199,11 +199,9 @@ export default function CartPageClient({
       {/* Stepper Progress Bar Timeline Header */}
       <div className="border-b border-accent/20 pb-6 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
-            سبد خرید فعال شما
-          </h1>
+          <h1 className="text-2xl font-semibold tracking-tight">سبد خرید</h1>
           <p className="text-xs text-primary/60 mt-1">
-            مدیریت و نهایی‌سازی گام‌به‌گام محموله سفارشی
+            بررسی اقلام، ثبت آدرس ارسال و نهایی‌سازی سفارش
           </p>
         </div>
 
@@ -338,7 +336,7 @@ export default function CartPageClient({
               <div className="flex items-center gap-2 border-b border-accent/10 pb-3">
                 <IoLocationOutline className="w-5 h-5 text-accent" />
                 <h2 className="text-sm font-medium">
-                  مشخصات گیرنده و جزئیات پستی سراسر کشور
+                  مشخصات گیرنده و آدرس ارسال
                 </h2>
               </div>
 
@@ -561,7 +559,7 @@ export default function CartPageClient({
                 </div>
               )}
               <div className="flex justify-between text-xs text-primary/70">
-                <span>هزینه لجیستیک و بسته‌بندی نفیس</span>
+                <span>هزینه ارسال</span>
                 {computedShipping === 0 ? (
                   <span className="text-emerald-700 font-medium">رایگان</span>
                 ) : (

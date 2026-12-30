@@ -53,14 +53,14 @@ export default function AuthGatewayModal({
             {/* HIGH-END CURATED COPY */}
             <div className="space-y-2">
               <span className="text-[10px] uppercase tracking-[0.25em] text-accent font-bold block">
-                دسترسی به صندوقچه روایح
+                حساب کاربری
               </span>
               <h2 className="text-xl font-black text-primary">
-                ورود به گالری عطر عتیق
+                ورود به حساب کاربری
               </h2>
               <p className="text-xs leading-6 text-neutral-500 font-medium px-2">
-                برای افزودن این اثر نفیس به سبد خرید یا نشان کردن آن در مجموعه
-                شخصی خود، نیاز است ابتدا به تالار کاربری خود متصل شوید.
+                برای افزودن محصول به سبد خرید یا ذخیره در لیست علاقه‌مندی‌ها،
+                ابتدا وارد حساب کاربری خود شوید.
               </p>
             </div>
 
@@ -77,13 +77,13 @@ export default function AuthGatewayModal({
                 href="/login?signup=true"
                 className="w-full py-3.5 rounded-xl border border-neutral-300 text-neutral-600 font-bold text-xs transition text-center hover:bg-secondary/20 active:scale-[0.98] duration-150"
               >
-                پیوستن به مجموعه عتیق (عضویت سریع)
+                ایجاد حساب کاربری جدید
               </Link>
             </div>
 
             {/* GHOST FOOTNOTE */}
             <p className="text-[10px] text-neutral-400 font-medium">
-              عضویت در تالار رایحه‌ها کاملاً رایگان است · اصالت تضمین شده
+              عضویت رایگان است · تضمین اصالت کالا
             </p>
           </motion.div>
         </div>

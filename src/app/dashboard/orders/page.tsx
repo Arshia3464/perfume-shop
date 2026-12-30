@@ -72,7 +72,7 @@ export default async function UserOrdersPage() {
       >
         <IoShieldCheckmarkOutline className="w-10 h-10 text-accent/60 animate-pulse" />
         <p className="text-sm font-medium text-neutral-500">
-          جهت دسترسی به صندوقچه سفارشات خود، ابتدا وارد شوید.
+          برای مشاهده سفارش‌های خود، ابتدا وارد حساب کاربری شوید.
         </p>
         <Link
           href="/login"
@@ -131,13 +131,13 @@ export default async function UserOrdersPage() {
           </span>
           <div className="space-y-1.5">
             <span className="text-[10px] uppercase tracking-[0.25em] text-accent font-bold block">
-              تاریخچه مرسولات سفارشی رویال
+              تاریخچه سفارش‌ها
             </span>
             <h1 className="text-xl md:text-3xl font-black text-primary">
-              صندوقچه سوابق خرید
+              سفارش‌های من
             </h1>
             <p className="text-xs md:text-sm text-neutral-500 font-medium">
-              پیگیری، نظارت و بررسی فاکتورهای صادرشده برای روایح نفیس شما.
+              مشاهده فاکتورها و پیگیری وضعیت ارسال سفارش‌های ثبت‌شده.
             </p>
           </div>
         </section>
@@ -281,7 +281,7 @@ export default async function UserOrdersPage() {
             href="/dashboard"
             className="group inline-flex items-center gap-2 rounded-full border border-secondary/80 bg-secondary/20 px-5 py-2.5 text-xs font-semibold text-primary transition hover:bg-secondary/40"
           >
-            <span>بازگشت به صندوقچه مدیریت داشبورد</span>
+            <span>بازگشت به حساب کاربری</span>
             <IoChevronBackOutline className="w-3.5 h-3.5 transition duration-200 transform group-hover:-translate-x-1" />
           </Link>
         </div>
