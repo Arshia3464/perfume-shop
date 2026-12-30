@@ -1,11 +1,16 @@
 "use server";
 
 import { db } from "@/db";
-import { order, orderItem, cartItem, product } from "@/db/schema";
+import { order, orderItem, cartItem, product, coupon } from "@/db/schema";
 import { and, eq, gte, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireUser } from "@/lib/session";
 import { calculateOrderTotal, orderInputSchema } from "@/lib/validation";
+import { checkRateLimit } from "@/lib/rate-limit";
+import { getSiteConfig } from "@/lib/site-config";
+import { calculateCouponDiscount, calculateShippingCost } from "@/lib/pricing";
+import { notifyNewOrder } from "@/lib/notifications";
+import { isZarinpalConfigured, requestZarinpalPayment } from "@/lib/payment";
 
 export interface CheckoutInput {
   customerName: string;
@@ -14,6 +19,59 @@ export interface CheckoutInput {
   city: string;
   shippingAddress: string;
   postalCode: string;
+  couponCode?: string;
+  paymentMethod?: "cod" | "zarinpal";
+}
+
+export async function validateCouponCode(code: string, subtotal: number) {
+  try {
+    await requireUser();
+  } catch {
+    return { valid: false, error: "ابتدا وارد حساب کاربری خود شوید." };
+  }
+
+  const normalized = code.trim().toUpperCase();
+  if (!normalized) {
+    return { valid: false, error: "کد تخفیف را وارد کنید." };
+  }
+
+  const [found] = await db
+    .select()
+    .from(coupon)
+    .where(eq(coupon.code, normalized))
+    .limit(1);
+
+  if (!found || !found.active) {
+    return { valid: false, error: "کد تخفیف نامعتبر یا غیرفعال است." };
+  }
+
+  if (found.expiresAt && found.expiresAt.getTime() < Date.now()) {
+    return { valid: false, error: "مهلت استفاده از این کد تخفیف به پایان رسیده است." };
+  }
+
+  if (found.usageLimit !== null && found.usedCount >= found.usageLimit) {
+    return { valid: false, error: "ظرفیت استفاده از این کد تخفیف تکمیل شده است." };
+  }
+
+  if (subtotal < found.minOrderTotal) {
+    return {
+      valid: false,
+      error: `حداقل مبلغ سفارش برای این کد ${found.minOrderTotal.toLocaleString("fa-IR")} تومان است.`,
+    };
+  }
+
+  const discountAmount = calculateCouponDiscount(
+    subtotal,
+    found.discountPercent,
+    found.maxDiscount,
+  );
+
+  return {
+    valid: true,
+    code: found.code,
+    discountPercent: found.discountPercent,
+    discountAmount,
+  };
 }
 
 export async function createCashOnDeliveryOrder(input: CheckoutInput) {
@@ -28,6 +86,18 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
       };
     }
 
+    const rateLimit = checkRateLimit(
+      `order:${session.user.id}`,
+      5,
+      15 * 60 * 1000,
+    );
+    if (!rateLimit.allowed) {
+      return {
+        success: false,
+        error: "تعداد سفارش‌های ثبت‌شده شما بیش از حد مجاز است. دقایقی دیگر تلاش کنید.",
+      };
+    }
+
     const parsed = orderInputSchema.safeParse(input);
     if (!parsed.success) {
       return {
@@ -39,8 +109,18 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
     }
 
     const shipping = parsed.data;
+    const requestedMethod = input.paymentMethod === "zarinpal" ? "zarinpal" : "cod";
+    if (requestedMethod === "zarinpal" && !isZarinpalConfigured()) {
+      return {
+        success: false,
+        error: "درگاه پرداخت آنلاین در حال حاضر غیرفعال است.",
+      };
+    }
 
-    const uniqueOrderId = await db.transaction(async (tx) => {
+    const normalizedCoupon = input.couponCode?.trim().toUpperCase() || null;
+    const siteConfig = getSiteConfig();
+
+    const created = await db.transaction(async (tx) => {
       // Always read authoritative cart items and current DB prices on the server
       const rows = await tx
         .select({
@@ -87,14 +167,72 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
         }
       }
 
-      const computedTotal = calculateOrderTotal(rows);
+      const subtotal = calculateOrderTotal(rows);
+      let discountAmount = 0;
+      let appliedCouponCode: string | null = null;
+
+      if (normalizedCoupon) {
+        const [foundCoupon] = await tx
+          .select()
+          .from(coupon)
+          .where(eq(coupon.code, normalizedCoupon))
+          .limit(1);
+
+        if (
+          !foundCoupon ||
+          !foundCoupon.active ||
+          (foundCoupon.expiresAt && foundCoupon.expiresAt.getTime() < Date.now()) ||
+          subtotal < foundCoupon.minOrderTotal ||
+          (foundCoupon.usageLimit !== null &&
+            foundCoupon.usedCount >= foundCoupon.usageLimit)
+        ) {
+          throw new Error("INVALID_COUPON");
+        }
+
+        const updatedCoupon = await tx
+          .update(coupon)
+          .set({ usedCount: sql`${coupon.usedCount} + 1` })
+          .where(
+            foundCoupon.usageLimit !== null
+              ? and(
+                  eq(coupon.id, foundCoupon.id),
+                  sql`${coupon.usedCount} < ${foundCoupon.usageLimit}`,
+                )
+              : eq(coupon.id, foundCoupon.id),
+          )
+          .returning({ id: coupon.id });
+
+        if (updatedCoupon.length === 0) {
+          throw new Error("INVALID_COUPON");
+        }
+
+        discountAmount = calculateCouponDiscount(
+          subtotal,
+          foundCoupon.discountPercent,
+          foundCoupon.maxDiscount,
+        );
+        appliedCouponCode = foundCoupon.code;
+      }
+
+      const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+      const shippingCost = calculateShippingCost(
+        discountedSubtotal,
+        siteConfig.shippingCost,
+        siteConfig.freeShippingThreshold,
+      );
+      const finalTotal = discountedSubtotal + shippingCost;
       const orderId = `RYL-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+      const initialStatus = requestedMethod === "zarinpal" ? "pending" : "processing";
 
       await tx.insert(order).values({
         id: orderId,
         userId: session.user.id,
-        total: computedTotal,
-        status: "processing",
+        total: finalTotal,
+        shippingCost,
+        discountAmount,
+        couponCode: appliedCouponCode,
+        paymentMethod: requestedMethod,
+        status: initialStatus,
         customerName: shipping.customerName,
         customerPhone: shipping.customerPhone,
         province: shipping.province,
@@ -119,7 +257,53 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
 
       await tx.delete(cartItem).where(eq(cartItem.userId, session.user.id));
 
-      return orderId;
+      return {
+        orderId,
+        finalTotal,
+        itemCount: rows.reduce((sum, r) => sum + r.quantity, 0),
+        initialStatus,
+      };
+    });
+
+    let paymentUrl: string | undefined;
+
+    if (requestedMethod === "zarinpal") {
+      try {
+        const callbackUrl = `${siteConfig.appUrl}/api/payment/zarinpal/callback?orderId=${encodeURIComponent(created.orderId)}`;
+        const zp = await requestZarinpalPayment({
+          amountToman: created.finalTotal,
+          description: `سفارش ${created.orderId} - ${siteConfig.siteName}`,
+          callbackUrl,
+          mobile: shipping.customerPhone,
+          email: session.user.email,
+        });
+
+        await db
+          .update(order)
+          .set({ paymentRef: zp.authority })
+          .where(eq(order.id, created.orderId));
+
+        paymentUrl = zp.paymentUrl;
+      } catch (paymentErr) {
+        console.error("Zarinpal initiation failed:", paymentErr);
+        return {
+          success: false,
+          error: "اتصال به درگاه پرداخت آنلاین ناموفق بود. لطفاً مجدداً تلاش کنید یا پرداخت در محل را انتخاب نمایید.",
+        };
+      }
+    }
+
+    // Fire-and-forget notification to store owner
+    void notifyNewOrder({
+      orderId: created.orderId,
+      customerName: shipping.customerName,
+      customerPhone: shipping.customerPhone,
+      city: shipping.city,
+      province: shipping.province,
+      total: created.finalTotal,
+      paymentMethod: requestedMethod,
+      status: created.initialStatus,
+      itemCount: created.itemCount,
     });
 
     revalidatePath("/cart");
@@ -128,11 +312,17 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
     revalidatePath("/dashboard");
     revalidatePath("/dashboard/orders");
 
-    return { success: true, orderId: uniqueOrderId };
+    return { success: true, orderId: created.orderId, paymentUrl };
   } catch (error) {
     if (error instanceof Error) {
       if (error.message === "EMPTY_CART") {
         return { success: false, error: "سبد خرید شما خالی است." };
+      }
+      if (error.message === "INVALID_COUPON") {
+        return {
+          success: false,
+          error: "کد تخفیف وارد شده معتبر یا قابل استفاده نیست.",
+        };
       }
       if (error.message.startsWith("OUT_OF_STOCK:")) {
         const name = error.message.slice("OUT_OF_STOCK:".length);

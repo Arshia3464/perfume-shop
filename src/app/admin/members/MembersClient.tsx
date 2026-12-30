@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import { motion, AnimatePresence, Variants } from "framer-motion";
+import { updateMemberRole } from "@/app/actions/members";
 import {
   FiSearch,
   FiX,
@@ -44,10 +45,31 @@ export default function MembersClient({
 }: {
   initialMembers: Member[];
 }) {
+  const [members, setMembers] = useState<Member[]>(initialMembers);
   const [search, setSearch] = useState("");
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const [roleError, setRoleError] = useState<string | null>(null);
+  const [isPending, startTransition] = useTransition();
 
-  const filteredMembers = initialMembers.filter((member) => {
+  const handleToggleRole = (member: Member) => {
+    const nextRole = member.role === "admin" ? "user" : "admin";
+    setRoleError(null);
+    startTransition(async () => {
+      const res = await updateMemberRole(member.id, nextRole);
+      if (res.success) {
+        setMembers((prev) =>
+          prev.map((m) => (m.id === member.id ? { ...m, role: nextRole } : m)),
+        );
+        setSelectedMember((prev) =>
+          prev && prev.id === member.id ? { ...prev, role: nextRole } : prev,
+        );
+      } else {
+        setRoleError(res.error || "خطا در تغییر نقش کاربر.");
+      }
+    });
+  };
+
+  const filteredMembers = members.filter((member) => {
     const searchTerm = search.toLowerCase();
     return (
       member.name?.toLowerCase().includes(searchTerm) ||
@@ -242,6 +264,27 @@ export default function MembersClient({
                     )}
                   </span>
                 </div>
+              </div>
+
+              {/* Role Management Action */}
+              <div className="border-t border-secondary/40 pt-4 space-y-2">
+                {roleError && (
+                  <p className="text-[11px] text-rose-600 font-medium">
+                    {roleError}
+                  </p>
+                )}
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={() => handleToggleRole(selectedMember)}
+                  className="w-full py-2.5 rounded-xl border border-accent/30 bg-accent/10 text-xs font-bold text-primary hover:bg-accent/20 transition disabled:opacity-50 cursor-pointer"
+                >
+                  {isPending
+                    ? "در حال ذخیره..."
+                    : selectedMember.role === "admin"
+                      ? "تغییر نقش به کاربر عادی"
+                      : "ارتقا به مدیر سیستم (Admin)"}
+                </button>
               </div>
             </motion.div>
           </div>

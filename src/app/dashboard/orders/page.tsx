@@ -1,7 +1,7 @@
 import React from "react";
 import { db } from "@/db";
 import { order, orderItem } from "@/db/schema";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, inArray } from "drizzle-orm";
 import { auth } from "@/lib/auth";
 import { headers } from "next/headers";
 import Link from "next/link";
@@ -84,22 +84,33 @@ export default async function UserOrdersPage() {
     );
   }
 
-  // Fetch only this explicit user's transaction tracking records
+  // Fetch only this explicit user's transaction tracking records (batched to avoid N+1)
   const userOrders = await db
     .select()
     .from(order)
     .where(eq(order.userId, session.user.id))
     .orderBy(desc(order.createdAt));
 
-  const ordersWithItems = await Promise.all(
-    userOrders.map(async (ord) => {
-      const items = await db
-        .select()
-        .from(orderItem)
-        .where(eq(orderItem.orderId, ord.id));
-      return { ...ord, items };
-    }),
-  );
+  const orderIds = userOrders.map((o) => o.id);
+  const allItems =
+    orderIds.length > 0
+      ? await db
+          .select()
+          .from(orderItem)
+          .where(inArray(orderItem.orderId, orderIds))
+      : [];
+
+  const itemsByOrderId = new Map<string, typeof allItems>();
+  for (const item of allItems) {
+    const list = itemsByOrderId.get(item.orderId) ?? [];
+    list.push(item);
+    itemsByOrderId.set(item.orderId, list);
+  }
+
+  const ordersWithItems = userOrders.map((ord) => ({
+    ...ord,
+    items: itemsByOrderId.get(ord.id) ?? [],
+  }));
 
   return (
     <div

@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import Image from "next/image";
 import { authClient } from "@/lib/auth-client";
@@ -169,6 +170,15 @@ function LoginPageContent() {
                 >
                   {loading ? "در حال تایید ..." : "ورود"}
                 </button>
+
+                <div className="text-center">
+                  <Link
+                    href="/forgot-password"
+                    className="text-[11px] text-neutral-500 hover:text-accent transition underline underline-offset-4"
+                  >
+                    رمز عبور خود را فراموش کرده‌اید؟
+                  </Link>
+                </div>
               </div>
 
               <p className="text-xs text-neutral-500 text-center pt-2">
@@ -371,6 +381,15 @@ function LoginPageContent() {
                 >
                   {loading ? "در حال تایید ..." : "ورود "}
                 </button>
+
+                <div className="text-center">
+                  <Link
+                    href="/forgot-password"
+                    className="text-[11px] text-neutral-500 hover:text-accent transition underline underline-offset-4"
+                  >
+                    رمز عبور خود را فراموش کرده‌اید؟
+                  </Link>
+                </div>
               </div>
 
               <p className="text-xs text-neutral-500 text-center pt-2">

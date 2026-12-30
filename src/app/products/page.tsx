@@ -1,6 +1,6 @@
 import { db } from "@/db";
 import { product } from "@/db/schema";
-import { and, asc, desc, eq, ilike, or, type SQL } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, sql, type SQL } from "drizzle-orm";
 import Link from "next/link";
 import Image from "next/image";
 import {
@@ -21,7 +21,10 @@ type SearchParams = Promise<{
   gender?: string | string[];
   season?: string | string[];
   sort?: string | string[];
+  page?: string | string[];
 }>;
+
+const PAGE_SIZE = 12;
 
 const GENDER_OPTIONS = [
   { id: "all", label: "همه" },
@@ -44,7 +47,12 @@ export default async function ProductsPage({
 }: {
   searchParams: SearchParams;
 }) {
-  const filters = normalizeCatalogFilters(await searchParams);
+  const rawParams = await searchParams;
+  const filters = normalizeCatalogFilters(rawParams);
+  const rawPage = Array.isArray(rawParams.page)
+    ? rawParams.page[0]
+    : rawParams.page;
+  const currentPage = Math.max(1, Number.parseInt(rawPage || "1", 10) || 1);
 
   const conditions: SQL[] = [];
   if (filters.gender !== "all") {
@@ -70,11 +78,24 @@ export default async function ProductsPage({
         ? desc(product.price)
         : desc(product.createdAt);
 
-  const products = await db
-    .select()
-    .from(product)
-    .where(conditions.length > 0 ? and(...conditions) : undefined)
-    .orderBy(orderBy);
+  const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
+
+  const [countResult, products] = await Promise.all([
+    db
+      .select({ count: sql<number>`count(*)::int` })
+      .from(product)
+      .where(whereClause),
+    db
+      .select()
+      .from(product)
+      .where(whereClause)
+      .orderBy(orderBy)
+      .limit(PAGE_SIZE)
+      .offset((currentPage - 1) * PAGE_SIZE),
+  ]);
+
+  const totalProducts = countResult[0]?.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(totalProducts / PAGE_SIZE));
 
   const buildFilterHref = (
     overrides: Partial<{
@@ -82,14 +103,17 @@ export default async function ProductsPage({
       gender: string;
       season: string;
       sort: string;
+      page: number;
     }>,
   ) => {
     const next = { ...filters, ...overrides };
+    const nextPage = overrides.page ?? 1;
     const sp = new URLSearchParams();
     if (next.q) sp.set("q", next.q);
     if (next.gender !== "all") sp.set("gender", next.gender);
     if (next.season !== "all") sp.set("season", next.season);
     if (next.sort !== "newest") sp.set("sort", next.sort);
+    if (nextPage > 1) sp.set("page", String(nextPage));
     const qs = sp.toString();
     return qs ? `/products?${qs}` : "/products";
   };
@@ -329,6 +353,31 @@ export default async function ProductsPage({
                 </Link>
               );
             })}
+          </div>
+        )}
+
+        {totalPages > 1 && (
+          <div className="mt-10 flex items-center justify-center gap-3 text-xs font-bold">
+            {currentPage > 1 && (
+              <Link
+                href={buildFilterHref({ page: currentPage - 1 })}
+                className="px-4 py-2 rounded-xl border border-secondary/60 bg-secondary/10 hover:border-accent transition"
+              >
+                صفحه قبل
+              </Link>
+            )}
+            <span className="text-neutral-500">
+              صفحه {currentPage.toLocaleString("fa-IR")} از{" "}
+              {totalPages.toLocaleString("fa-IR")}
+            </span>
+            {currentPage < totalPages && (
+              <Link
+                href={buildFilterHref({ page: currentPage + 1 })}
+                className="px-4 py-2 rounded-xl border border-secondary/60 bg-secondary/10 hover:border-accent transition"
+              >
+                صفحه بعد
+              </Link>
+            )}
           </div>
         )}
       </div>

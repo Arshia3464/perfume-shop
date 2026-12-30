@@ -14,9 +14,10 @@ type Props = {
     email: string;
     role?: string | null;
   } | null;
+  brandEn?: string;
 };
 
-export default function Navbar({ user }: Props) {
+export default function Navbar({ user, brandEn = "ROYAL" }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const pathname = usePathname();
 
@@ -169,7 +170,7 @@ export default function Navbar({ user }: Props) {
             href="/"
             className="relative text-xs tracking-[0.5em] font-light text-foreground z-50 transition-opacity hover:opacity-80"
           >
-            <span className="relative z-10">ROYAL</span>
+            <span className="relative z-10">{brandEn}</span>
             <span className="absolute -bottom-1 right-1/2 h-px w-10 translate-x-1/2 bg-[var(--accent)] opacity-60" />
           </Link>
         </div>

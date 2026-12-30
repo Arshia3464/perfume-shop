@@ -1,20 +1,44 @@
-# Full production stack. On the server:
+# Full production stack with Automatic HTTPS (Caddy + Let's Encrypt).
+# On your VPS:
 #   git clone https://github.com/Arshia3464/perfume-shop && cd perfume-shop
-#   cp .env.production.example .env   # then edit it
+#   cp .env.production.example .env   # then fill in your domain & secrets
 #   docker compose up -d --build
+#   docker compose run --rm create-admin
 #
 # (For local dev with `pnpm dev`, use docker-compose.dev.yml instead.)
 
-x-db-url: &db-url postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-mysecretpassword}@db:5432/${POSTGRES_DB:-perfumedb}
+x-db-url: &db-url postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-perfumedb}
 
 services:
-  # 1. PostgreSQL (not exposed to the internet, only reachable inside the compose network)
+  # 1. Caddy: Automatic HTTPS reverse proxy (the ONLY service exposed to the internet)
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:?Set APP_DOMAIN in .env (e.g. shop.yourdomain.com)}
+      S3_DOMAIN: ${S3_DOMAIN:?Set S3_DOMAIN in .env (e.g. media.yourdomain.com)}
+      ACME_EMAIL: ${ACME_EMAIL:-admin@example.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      app:
+        condition: service_healthy
+      storage:
+        condition: service_started
+
+  # 2. PostgreSQL (internal Docker network only)
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-mysecretpassword}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
       POSTGRES_DB: ${POSTGRES_DB:-perfumedb}
     volumes:
       - pgdata:/var/lib/postgresql/data
@@ -24,33 +48,28 @@ services:
       timeout: 5s
       retries: 20
 
-  # 2. RustFS: S3-compatible object storage (MinIO replacement).
-  #    Port 9000 must be public: browsers load product images from it.
+  # 3. RustFS: S3-compatible object storage (internal only; public reads served via Caddy HTTPS)
   storage:
     image: rustfs/rustfs:latest
     restart: unless-stopped
     environment:
-      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
-      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       RUSTFS_VOLUMES: /data
       RUSTFS_ADDRESS: ":9000"
-      RUSTFS_CONSOLE_ENABLE: "true"
-      RUSTFS_CONSOLE_ADDRESS: ":9001"
-    ports:
-      - "${S3_API_PORT:-9000}:9000"
-      - "${S3_CONSOLE_PORT:-9001}:9001"
+      RUSTFS_CONSOLE_ENABLE: "false"
     volumes:
       - storagedata:/data
 
-  # 3. One-shot: create the bucket and make it publicly readable
+  # 4. One-shot: create the bucket and make it publicly readable
   storage-init:
     image: amazon/aws-cli:latest
     depends_on:
       - storage
     restart: "no"
     environment:
-      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:-rustfsadmin}
-      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       AWS_DEFAULT_REGION: us-east-1
       AWS_ENDPOINT_URL: http://storage:9000
       BUCKET: ${S3_BUCKET_NAME:-perfumes}
@@ -63,7 +82,7 @@ services:
         aws s3api put-bucket-policy --bucket "$$BUCKET" --policy "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Principal\":{\"AWS\":[\"*\"]},\"Action\":[\"s3:GetObject\"],\"Resource\":[\"arn:aws:s3:::$$BUCKET/*\"]}]}"
         echo "Bucket $$BUCKET ready (public read)."
 
-  # 4. One-shot: run Drizzle migrations (same as the CI `db:migrate` step)
+  # 5. One-shot: run Drizzle SQL migrations
   migrate:
     build:
       context: .
@@ -76,8 +95,27 @@ services:
       db:
         condition: service_healthy
 
-  # 5. Optional one-shot seed (run manually: `docker compose run --rm seed`)
-  #    Uses a profile so `docker compose up` won't wipe your data on every restart.
+  # 6. Safe one-shot production admin bootstrap: `docker compose run --rm create-admin`
+  create-admin:
+    profiles: ["admin"]
+    build:
+      context: .
+      target: migrator
+    image: perfume-shop-migrator
+    restart: "no"
+    command: ["pnpm", "exec", "tsx", "src/db/create-admin.ts"]
+    environment:
+      DATABASE_URL: *db-url
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-مدیر فروشگاه}
+    depends_on:
+      db:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+
+  # 7. Optional demo seed (DEV/DEMO ONLY - WIPES DATABASE!): `docker compose run --rm seed`
   seed:
     profiles: ["seed"]
     build:
@@ -88,10 +126,10 @@ services:
     command: ["pnpm", "exec", "tsx", "src/db/seed.ts"]
     environment:
       DATABASE_URL: *db-url
-      S3_ENDPOINT: ${S3_PUBLIC_URL:-http://localhost:9000}
+      S3_ENDPOINT: ${S3_PUBLIC_URL:-https://${S3_DOMAIN}}
       S3_INTERNAL_ENDPOINT: http://storage:9000
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-perfumes}
     depends_on:
       db:
@@ -101,26 +139,50 @@ services:
       storage-init:
         condition: service_completed_successfully
 
-  # 6. The Next.js app (built from the Dockerfile, no registry needed)
+  # 8. The Next.js app (internal only, served over HTTPS via Caddy)
   app:
     build:
       context: .
       target: runner
     image: perfume-shop-app
     restart: unless-stopped
-    ports:
-      - "${APP_PORT:-3000}:3000"
     environment:
       DATABASE_URL: *db-url
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
-      BETTER_AUTH_URL: ${APP_URL:-http://localhost:3000}
-      # Public URL browsers use to load images (e.g. http://<server-ip>:9000)
-      S3_ENDPOINT: ${S3_PUBLIC_URL:-http://localhost:9000}
+      BETTER_AUTH_URL: ${APP_URL:-https://${APP_DOMAIN}}
+      TRUSTED_ORIGINS: ${TRUSTED_ORIGINS:-}
+      # Public HTTPS URL browsers use to load images (proxied by Caddy)
+      S3_ENDPOINT: ${S3_PUBLIC_URL:-https://${S3_DOMAIN}}
       # Internal Docker network URL the server uses for S3 uploads/deletes
       S3_INTERNAL_ENDPOINT: http://storage:9000
-      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-rustfsadmin}
-      S3_SECRET_KEY: ${S3_SECRET_KEY:-rustfsadmin}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
       S3_BUCKET_NAME: ${S3_BUCKET_NAME:-perfumes}
+      # Storefront branding & shipping
+      SITE_NAME: ${SITE_NAME:-عطر رویال}
+      SITE_BRAND_EN: ${SITE_BRAND_EN:-ROYAL}
+      STORE_PHONE: ${STORE_PHONE:-}
+      STORE_EMAIL: ${STORE_EMAIL:-}
+      STORE_ADDRESS: ${STORE_ADDRESS:-}
+      STORE_INSTAGRAM: ${STORE_INSTAGRAM:-}
+      STORE_TELEGRAM: ${STORE_TELEGRAM:-}
+      STORE_WHATSAPP: ${STORE_WHATSAPP:-}
+      ENAMAD_CODE: ${ENAMAD_CODE:-}
+      SHIPPING_COST: ${SHIPPING_COST:-0}
+      FREE_SHIPPING_THRESHOLD: ${FREE_SHIPPING_THRESHOLD:-0}
+      # Optional Online Payment (Zarinpal)
+      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-false}
+      # Optional Order Notifications (Telegram / Webhook)
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+      ORDER_WEBHOOK_URL: ${ORDER_WEBHOOK_URL:-}
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
     depends_on:
       db:
         condition: service_healthy
@@ -132,3 +194,5 @@ services:
 volumes:
   pgdata:
   storagedata:
+  caddy_data:
+  caddy_config:

@@ -4,6 +4,7 @@ import { cartItem, product } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { getSession } from "@/lib/session";
 import { resolveImageUrl } from "@/lib/images";
+import { getSiteConfig } from "@/lib/site-config";
 import { IoBagHandleOutline } from "react-icons/io5";
 import Link from "next/link";
 import CartPageClient from "./CartPageClient";
@@ -61,13 +62,20 @@ export default async function PublicCartPage() {
     brand: item.brand ?? "ROYAL",
   }));
 
+  const siteConfig = getSiteConfig();
+
   return (
     <div
       dir="rtl"
       className="min-h-screen bg-background text-primary p-6 pt-24 md:p-20 md:pt-28 antialiased selection:bg-accent selection:text-primary"
     >
       <div className="max-w-6xl mx-auto">
-        <CartPageClient initialItems={serializedItems} />
+        <CartPageClient
+          initialItems={serializedItems}
+          shippingCost={siteConfig.shippingCost}
+          freeShippingThreshold={siteConfig.freeShippingThreshold}
+          onlinePaymentEnabled={siteConfig.onlinePaymentEnabled}
+        />
       </div>
     </div>
   );

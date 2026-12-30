@@ -8,6 +8,13 @@
       "when": 1788018159512,
       "tag": "0000_minor_mac_gargan",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798638192342,
+      "tag": "0001_harsh_scarecrow",
+      "breakpoints": true
     }
   ]
 }

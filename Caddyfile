@@ -1,0 +1,50 @@
+# ==============================================================================
+# Caddy Reverse Proxy & Automatic HTTPS (Let's Encrypt)
+# ==============================================================================
+# Point DNS A records for both APP_DOMAIN and S3_DOMAIN to your server's public IP.
+# Caddy automatically provisions and renews TLS certificates on ports 80 & 443.
+
+{
+	email {$ACME_EMAIL:admin@example.com}
+}
+
+# 1. Main Storefront & Admin Panel (Next.js)
+{$APP_DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "DENY"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+
+	reverse_proxy app:3000 {
+		header_up X-Forwarded-Proto {scheme}
+		header_up X-Forwarded-Host {host}
+	}
+}
+
+# 2. Public Read-Only Media Proxy (RustFS S3 Bucket over HTTPS)
+#    Prevents mixed-content warnings and blocks public write/delete requests.
+{$S3_DOMAIN:media.localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Cache-Control "public, max-age=31536000, immutable"
+		-Server
+	}
+
+	@readOnly method GET HEAD OPTIONS
+	handle @readOnly {
+		reverse_proxy storage:9000
+	}
+
+	handle {
+		respond "Method Not Allowed" 405
+	}
+}

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import Image from "next/image";
 import {
   IoTrashOutline,
@@ -11,22 +11,16 @@ import {
   IoLocationOutline,
   IoCardOutline,
   IoCheckmarkCircleOutline,
+  IoPricetagOutline,
 } from "react-icons/io5";
 import { updateCartQuantity, removeFromCart } from "@/app/cart/actions";
-import { createCashOnDeliveryOrder } from "@/app/actions/order";
+import {
+  createCashOnDeliveryOrder,
+  validateCouponCode,
+} from "@/app/actions/order";
 import { useCheckoutStore } from "./useCheckoutStore";
-
-// Luxury Storefront Geographic Iran Dataset Map
-const IRAN_REGIONS: Record<string, string[]> = {
-  تهران: ["تهران", "تجریش", "ری", "اسلامشهر", "شهریار", "پرند", "دماوند"],
-  اصفهان: ["اصفهان", "کاشان", "خمینی‌شهر", "نجف‌آباد", "شاهین‌شهر", "فولادشهر"],
-  فارس: ["شیراز", "مرودشت", "جهرم", "فسا", "کازرون", "لارستان"],
-  "خراسان رضوی": ["مشهد", "نیشابور", "سبزوار", "تربت حیدریه", "قوچان"],
-  مازندران: ["ساری", "بابل", "آمل", "قائم‌شهر", "تنکابن", "رامسر", "نوشهر"],
-  گیلان: ["رشت", "انزلی", "لاهیجان", "لنگرود", "تالش", "آستارا"],
-  "آذربایجان شرقی": ["تبریز", "مراغه", "مرند", "میانه", "اهر", "بناب"],
-  یزد: ["یزد", "میبد", "اردکان", "بافق", "ابرکوه"],
-};
+import { IRAN_REGIONS } from "@/lib/iran-regions";
+import { calculateShippingCost } from "@/lib/pricing";
 
 type CartItem = {
   id: string;
@@ -40,16 +34,49 @@ type CartItem = {
 
 type Props = {
   initialItems: CartItem[];
+  shippingCost?: number;
+  freeShippingThreshold?: number;
+  onlinePaymentEnabled?: boolean;
 };
 
-export default function CartPageClient({ initialItems }: Props) {
+export default function CartPageClient({
+  initialItems,
+  shippingCost = 0,
+  freeShippingThreshold = 0,
+  onlinePaymentEnabled = false,
+}: Props) {
   const router = useRouter();
+  const searchParams = useSearchParams();
+  const paymentStatus = searchParams.get("payment");
+
   const [items, setItems] = useState<CartItem[]>(initialItems);
   const [isPending, startTransition] = useTransition();
   const [orderLoading, setOrderLoading] = useState(false);
-  const [errorMessage, setErrorMessage] = useState("");
+  const [errorMessage, setErrorMessage] = useState(() => {
+    if (paymentStatus === "cancelled") {
+      return "پرداخت آنلاین توسط شما لغو شد و موجودی کالاها آزاد گردید.";
+    }
+    if (paymentStatus === "failed") {
+      return "تایید پرداخت آنلاین ناموفق بود. در صورت کسر وجه، مبلغ طی ۷۲ ساعت به حساب شما بازمی‌گردد.";
+    }
+    if (paymentStatus === "invalid") {
+      return "اطلاعات بازگشت از درگاه پرداخت نامعتبر بود.";
+    }
+    return "";
+  });
 
-  // Pulling step indicators and buffered logistics data cleanly from Zustand memory
+  const [paymentMethod, setPaymentMethod] = useState<"cod" | "zarinpal">(
+    onlinePaymentEnabled ? "zarinpal" : "cod",
+  );
+  const [couponInput, setCouponInput] = useState("");
+  const [couponFeedback, setCouponFeedback] = useState<string | null>(null);
+  const [couponLoading, setCouponLoading] = useState(false);
+  const [appliedCoupon, setAppliedCoupon] = useState<{
+    code: string;
+    discountAmount: number;
+    discountPercent: number;
+  } | null>(null);
+
   const currentStep = useCheckoutStore((state) => state.currentStep);
   const setStep = useCheckoutStore((state) => state.setStep);
   const shipping = useCheckoutStore((state) => state.shipping);
@@ -61,6 +88,16 @@ export default function CartPageClient({ initialItems }: Props) {
     0,
   );
   const totalQuantity = items.reduce((sum, item) => sum + item.quantity, 0);
+  const discountAmount = appliedCoupon
+    ? Math.min(appliedCoupon.discountAmount, subtotal)
+    : 0;
+  const discountedSubtotal = Math.max(0, subtotal - discountAmount);
+  const computedShipping = calculateShippingCost(
+    discountedSubtotal,
+    shippingCost,
+    freeShippingThreshold,
+  );
+  const finalTotal = discountedSubtotal + computedShipping;
 
   const handleQtyAdjust = (
     itemId: string,
@@ -75,6 +112,8 @@ export default function CartPageClient({ initialItems }: Props) {
         prev.map((i) => (i.id === itemId ? { ...i, quantity: targetQty } : i)),
       );
     }
+    setAppliedCoupon(null);
+    setCouponFeedback(null);
     startTransition(async () => {
       await updateCartQuantity(itemId, targetQty);
     });
@@ -82,16 +121,38 @@ export default function CartPageClient({ initialItems }: Props) {
 
   const handleItemRemoval = (itemId: string) => {
     setItems((prev) => prev.filter((i) => i.id !== itemId));
+    setAppliedCoupon(null);
+    setCouponFeedback(null);
     startTransition(async () => {
       await removeFromCart(itemId);
     });
   };
 
-  // Submit flow handling for Cash on Delivery
+  const handleApplyCoupon = async () => {
+    setCouponFeedback(null);
+    if (!couponInput.trim()) return;
+    setCouponLoading(true);
+    try {
+      const res = await validateCouponCode(couponInput, subtotal);
+      if (res.valid && res.code && res.discountAmount !== undefined) {
+        setAppliedCoupon({
+          code: res.code,
+          discountAmount: res.discountAmount,
+          discountPercent: res.discountPercent ?? 0,
+        });
+        setCouponFeedback(`کد تخفیف ${res.code} (${res.discountPercent}٪) اعمال شد.`);
+      } else {
+        setAppliedCoupon(null);
+        setCouponFeedback(res.error || "کد تخفیف نامعتبر است.");
+      }
+    } finally {
+      setCouponLoading(false);
+    }
+  };
+
   const handleFinalOrderSubmit = async () => {
     setErrorMessage("");
 
-    // Simple validation guard clauses
     if (
       !shipping.fullName ||
       !shipping.phone ||
@@ -114,6 +175,8 @@ export default function CartPageClient({ initialItems }: Props) {
       city: shipping.city,
       shippingAddress: shipping.address,
       postalCode: shipping.zipCode,
+      couponCode: appliedCoupon?.code,
+      paymentMethod,
     });
 
     setOrderLoading(false);
@@ -121,6 +184,10 @@ export default function CartPageClient({ initialItems }: Props) {
     if (result.success) {
       resetCheckout();
       setItems([]);
+      if (result.paymentUrl) {
+        window.location.href = result.paymentUrl;
+        return;
+      }
       router.push(`/checkout/success?id=${result.orderId}`);
     } else {
       setErrorMessage(result.error ?? "خطایی رخ داد.");
@@ -136,7 +203,7 @@ export default function CartPageClient({ initialItems }: Props) {
             سبد خرید فعال شما
           </h1>
           <p className="text-xs text-primary/60 mt-1">
-            مدیریت و نهایی‌سازی گام‌به‌گام محموله سفارشی ROYAL
+            مدیریت و نهایی‌سازی گام‌به‌گام محموله سفارشی
           </p>
         </div>
 
@@ -169,18 +236,17 @@ export default function CartPageClient({ initialItems }: Props) {
         </div>
       </div>
 
-      {/* Grid Layout Layout Workspace Splitter */}
+      {/* Grid Layout Workspace Splitter */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
         {/* RIGHT COLUMN: CONTENT INPUT CHASSIS */}
         <div className="lg:col-span-8 space-y-4">
-          {/* Global error feedback pane */}
           {errorMessage && (
             <div className="p-4 bg-red-50 border border-red-200 text-red-800 text-xs rounded-xl font-medium">
               {errorMessage}
             </div>
           )}
 
-          {/* STEP 1: CART RECONCILIATION WINDOW */}
+          {/* STEP 1: CART RECONCILIATION */}
           {currentStep === "review" && (
             <div className="space-y-4">
               {items.length === 0 ? (
@@ -266,13 +332,13 @@ export default function CartPageClient({ initialItems }: Props) {
             </div>
           )}
 
-          {/* STEP 2: SHIPPING LOGISTICS */}
+          {/* STEP 2: SHIPPING LOGISTICS (All 31 Iranian provinces) */}
           {currentStep === "shipping" && (
             <div className="bg-secondary/10 border border-accent/10 rounded-2xl p-6 space-y-6">
               <div className="flex items-center gap-2 border-b border-accent/10 pb-3">
                 <IoLocationOutline className="w-5 h-5 text-accent" />
                 <h2 className="text-sm font-medium">
-                  مشخصات گیرنده و جزئیات پستی گالری لوکس ROYAL
+                  مشخصات گیرنده و جزئیات پستی سراسر کشور
                 </h2>
               </div>
 
@@ -300,7 +366,7 @@ export default function CartPageClient({ initialItems }: Props) {
                     type="tel"
                     value={shipping.phone}
                     onChange={(e) => updateShipping({ phone: e.target.value })}
-                    placeholder="۰۹۱۲۳۴۵۶۷۸۹"
+                    placeholder="09123456789"
                     className="w-full p-3 bg-background text-xs border border-accent/10 rounded-xl focus:outline-none focus:border-accent/40 text-left text-primary"
                     dir="ltr"
                   />
@@ -338,7 +404,7 @@ export default function CartPageClient({ initialItems }: Props) {
                   >
                     <option value="">انتخاب شهر...</option>
                     {shipping.province &&
-                      IRAN_REGIONS[shipping.province].map((city) => (
+                      (IRAN_REGIONS[shipping.province] ?? []).map((city) => (
                         <option key={city} value={city}>
                           {city}
                         </option>
@@ -356,7 +422,7 @@ export default function CartPageClient({ initialItems }: Props) {
                     onChange={(e) =>
                       updateShipping({ zipCode: e.target.value })
                     }
-                    placeholder="مثال: ۱۴۵۷۸۹۶۳۲۱"
+                    placeholder="مثال: 1457896321"
                     className="w-full p-3 bg-background text-xs border border-accent/10 rounded-xl focus:outline-none focus:border-accent/40 text-left text-primary"
                     dir="ltr"
                   />
@@ -380,7 +446,7 @@ export default function CartPageClient({ initialItems }: Props) {
             </div>
           )}
 
-          {/* STEP 3: CASH ON DELIVERY METHOD VIEW */}
+          {/* STEP 3: PAYMENT METHOD VIEW */}
           {currentStep === "payment" && (
             <div className="bg-secondary/10 border border-accent/10 rounded-2xl p-6 space-y-6">
               <div className="flex items-center gap-2 border-b border-accent/10 pb-3">
@@ -388,12 +454,38 @@ export default function CartPageClient({ initialItems }: Props) {
                 <h2 className="text-sm font-medium">انتخاب شیوه پرداخت</h2>
               </div>
               <div className="space-y-3">
+                {onlinePaymentEnabled && (
+                  <label className="flex items-center justify-between p-4 rounded-xl border border-accent/30 bg-background cursor-pointer hover:border-accent/50 transition-all">
+                    <div className="flex items-center gap-3">
+                      <input
+                        type="radio"
+                        name="gateway"
+                        checked={paymentMethod === "zarinpal"}
+                        onChange={() => setPaymentMethod("zarinpal")}
+                        className="accent-primary"
+                      />
+                      <div className="space-y-0.5">
+                        <span className="text-xs font-semibold block text-primary">
+                          پرداخت آنلاین امن (درگاه زرین‌پال)
+                        </span>
+                        <span className="text-[11px] text-muted-foreground block">
+                          پرداخت فوری با کلیه کارت‌های عضو شبکه شتاب
+                        </span>
+                      </div>
+                    </div>
+                    <span className="text-[10px] bg-emerald-500/10 px-2 py-0.5 rounded-sm text-emerald-700 font-bold">
+                      پیشنهادی
+                    </span>
+                  </label>
+                )}
+
                 <label className="flex items-center justify-between p-4 rounded-xl border border-accent/30 bg-background cursor-pointer hover:border-accent/50 transition-all">
                   <div className="flex items-center gap-3">
                     <input
                       type="radio"
                       name="gateway"
-                      defaultChecked
+                      checked={paymentMethod === "cod"}
+                      onChange={() => setPaymentMethod("cod")}
                       className="accent-primary"
                     />
                     <div className="space-y-0.5">
@@ -422,20 +514,65 @@ export default function CartPageClient({ initialItems }: Props) {
               خلاصه صورت‌حساب
             </h2>
 
+            {/* Coupon Code Input */}
+            <div className="space-y-2">
+              <div className="flex gap-2">
+                <div className="relative flex-1">
+                  <IoPricetagOutline className="w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 text-primary/40" />
+                  <input
+                    type="text"
+                    value={couponInput}
+                    onChange={(e) => setCouponInput(e.target.value)}
+                    placeholder="کد تخفیف"
+                    className="w-full pr-8 pl-3 py-2 rounded-xl bg-background border border-accent/15 text-xs outline-none focus:border-accent"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={handleApplyCoupon}
+                  disabled={couponLoading || !couponInput.trim()}
+                  className="px-3.5 py-2 rounded-xl bg-primary/90 text-background text-xs font-bold hover:opacity-90 disabled:opacity-40 cursor-pointer"
+                >
+                  {couponLoading ? "..." : "اعمال"}
+                </button>
+              </div>
+              {couponFeedback && (
+                <p
+                  className={`text-[11px] ${appliedCoupon ? "text-emerald-700" : "text-rose-600"}`}
+                >
+                  {couponFeedback}
+                </p>
+              )}
+            </div>
+
             <div className="space-y-3">
               <div className="flex justify-between text-xs text-primary/70">
                 <span>تعداد کل اقلام انتخابی</span>
                 <span>{totalQuantity.toLocaleString("fa-IR")} عدد</span>
               </div>
               <div className="flex justify-between text-xs text-primary/70">
+                <span>مجموع کالاها</span>
+                <span>{subtotal.toLocaleString("fa-IR")} تومان</span>
+              </div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-xs text-emerald-700 font-medium">
+                  <span>تخفیف ({appliedCoupon?.code})</span>
+                  <span>-{discountAmount.toLocaleString("fa-IR")} تومان</span>
+                </div>
+              )}
+              <div className="flex justify-between text-xs text-primary/70">
                 <span>هزینه لجیستیک و بسته‌بندی نفیس</span>
-                <span className="text-emerald-700 font-medium">رایگان</span>
+                {computedShipping === 0 ? (
+                  <span className="text-emerald-700 font-medium">رایگان</span>
+                ) : (
+                  <span>{computedShipping.toLocaleString("fa-IR")} تومان</span>
+                )}
               </div>
 
               <div className="border-t border-accent/10 pt-4 mt-2 flex justify-between items-baseline">
                 <span className="text-sm font-medium">جمع کل نهایی سفارش</span>
                 <span className="text-lg font-bold text-primary">
-                  {subtotal.toLocaleString("fa-IR")} تومان
+                  {finalTotal.toLocaleString("fa-IR")} تومان
                 </span>
               </div>
             </div>
@@ -469,7 +606,9 @@ export default function CartPageClient({ initialItems }: Props) {
                 <IoCheckmarkCircleOutline className="w-4 h-4" />
                 {orderLoading
                   ? "در حال ثبت نهایی..."
-                  : "تایید نهایی و ثبت پرداخت در محل"}
+                  : paymentMethod === "zarinpal"
+                    ? "انتقال به درگاه پرداخت آنلاین"
+                    : "تایید نهایی و ثبت پرداخت در محل"}
               </button>
             )}
           </div>

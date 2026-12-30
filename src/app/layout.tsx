@@ -6,27 +6,48 @@ import Navbar from "@/components/Navbar";
 import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import Footer from "@/components/Footer";
+import { getSiteConfig } from "@/lib/site-config";
 
-export const metadata: Metadata = {
-  title: " عطر رویال ",
-  description:
-    "فروش انواع عطرهای با کیفیت با قیمت مناسب و ضمانت اصالت کالا. ارسال سریع و رایگان به سراسر کشور. خرید آسان و امن با پشتیبانی 24 ساعته.",
-};
+export function generateMetadata(): Metadata {
+  const config = getSiteConfig();
+  return {
+    metadataBase: new URL(config.appUrl),
+    title: {
+      default: config.siteName,
+      template: `%s | ${config.siteName}`,
+    },
+    description: config.description,
+    openGraph: {
+      type: "website",
+      locale: "fa_IR",
+      siteName: config.siteName,
+      title: config.siteName,
+      description: config.description,
+    },
+  };
+}
 
 export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  const session = await auth.api.getSession({
-    headers: await headers(),
-  });
+  const [session, siteConfig] = await Promise.all([
+    auth.api.getSession({
+      headers: await headers(),
+    }),
+    Promise.resolve(getSiteConfig()),
+  ]);
+
   return (
     <html lang="fa" dir="rtl">
       <body className="font-sans pt-0 antialiased">
-        <Navbar user={session?.user ?? null} />
+        <Navbar
+          user={session?.user ?? null}
+          brandEn={siteConfig.siteBrandEn}
+        />
         {children}
-        <Footer />
+        <Footer config={siteConfig} />
       </body>
     </html>
   );
