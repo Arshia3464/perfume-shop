@@ -6,6 +6,10 @@ import { eq } from "drizzle-orm";
 import { headers } from "next/headers";
 import { z } from "zod";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
+import { sendTransactionalEmail } from "@/lib/email";
+import { createUnsubscribeToken, escapeHtml } from "@/lib/sanitize";
+import { getSiteConfig } from "@/lib/site-config";
+import { env } from "@/env";
 
 const emailSchema = z.string().trim().toLowerCase().email();
 
@@ -43,6 +47,23 @@ export async function subscribeNewsletter(email: string) {
     await db.insert(newsletterSubscriber).values({
       id: crypto.randomUUID(),
       email: normalized,
+    });
+
+    const siteConfig = getSiteConfig();
+    const unsubToken = createUnsubscribeToken(
+      normalized,
+      env.BETTER_AUTH_SECRET,
+    );
+    const unsubUrl = `${siteConfig.appUrl}/api/newsletter/unsubscribe?email=${encodeURIComponent(normalized)}&token=${encodeURIComponent(unsubToken)}`;
+
+    void sendTransactionalEmail({
+      to: normalized,
+      subject: `عضویت در خبرنامه ${siteConfig.siteName}`,
+      html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.8">
+        <p>سلام،</p>
+        <p>ایمیل شما با موفقیت در خبرنامه <strong>${escapeHtml(siteConfig.siteName)}</strong> ثبت شد.</p>
+        <p style="font-size:12px;color:#666">اگر مایل به دریافت ایمیل نیستید، هر زمان می‌توانید <a href="${escapeHtml(unsubUrl)}">لغو عضویت</a> کنید.</p>
+      </div>`,
     });
 
     return {

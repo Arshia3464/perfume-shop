@@ -14,6 +14,11 @@ import {
   canTransitionOrderStatus,
   getAllowedNextStatuses,
 } from "../order-state";
+import {
+  createUnsubscribeToken,
+  escapeHtml,
+  verifyUnsubscribeToken,
+} from "../sanitize";
 
 describe("rate-limit", () => {
   beforeEach(() => {
@@ -98,6 +103,32 @@ describe("order status state machine", () => {
     expect(canTransitionOrderStatus("processing", "shipped")).toBe(true);
     expect(canTransitionOrderStatus("shipped", "delivered")).toBe(true);
     expect(canTransitionOrderStatus("processing", "cancelled")).toBe(true);
+  });
+});
+
+describe("sanitize & unsubscribe tokens", () => {
+  it("escapes HTML special characters safely", () => {
+    expect(escapeHtml(`<script>alert("xss" & '1')</script>`)).toBe(
+      "&lt;script&gt;alert(&quot;xss&quot; &amp; &#39;1&#39;)&lt;/script&gt;",
+    );
+    expect(escapeHtml(null)).toBe("");
+    expect(escapeHtml(undefined)).toBe("");
+  });
+
+  it("signs and verifies HMAC newsletter unsubscribe tokens", () => {
+    const secret = "test-secret-32-chars-minimum-value";
+    const token = createUnsubscribeToken("User@Example.com", secret);
+
+    expect(verifyUnsubscribeToken("user@example.com", token, secret)).toBe(true);
+    expect(verifyUnsubscribeToken("other@example.com", token, secret)).toBe(
+      false,
+    );
+    expect(verifyUnsubscribeToken("user@example.com", "bad-token", secret)).toBe(
+      false,
+    );
+    expect(verifyUnsubscribeToken("user@example.com", token, "wrong-secret")).toBe(
+      false,
+    );
   });
 });
 

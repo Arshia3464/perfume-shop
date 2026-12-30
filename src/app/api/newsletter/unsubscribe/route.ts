@@ -1,15 +1,22 @@
 import { db } from "@/db";
 import { newsletterSubscriber } from "@/db/schema";
 import { eq } from "drizzle-orm";
+import { env } from "@/env";
+import { verifyUnsubscribeToken } from "@/lib/sanitize";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
-  const email = searchParams.get("email")?.trim().toLowerCase();
+  const email = searchParams.get("email")?.trim().toLowerCase() || "";
+  const token = searchParams.get("token")?.trim() || "";
 
-  if (!email) {
-    return new Response("Missing email parameter.", { status: 400 });
+  if (!email || !token) {
+    return new Response("Missing email or token parameter.", { status: 400 });
+  }
+
+  if (!verifyUnsubscribeToken(email, token, env.BETTER_AUTH_SECRET)) {
+    return new Response("Invalid unsubscribe link.", { status: 403 });
   }
 
   await db

@@ -145,7 +145,10 @@ export async function updateOrderTrackingCode(
   }
 }
 
-export async function getAdminOrdersWithItems(limit = 100) {
+export async function getAdminOrdersWithItems(
+  page = 1,
+  pageSize = 25,
+) {
   await requireAdmin();
 
   // Opportunistically expire abandoned unpaid online orders older than 30 min
@@ -153,13 +156,25 @@ export async function getAdminOrdersWithItems(limit = 100) {
     console.error("Order expiry sweep error:", err),
   );
 
-  const allOrders = await db
-    .select()
-    .from(order)
-    .orderBy(desc(order.createdAt))
-    .limit(limit);
+  const safePage = Math.max(1, page);
+  const safePageSize = Math.min(100, Math.max(1, pageSize));
 
-  if (allOrders.length === 0) return [];
+  const [countResult, allOrders] = await Promise.all([
+    db.select({ count: sql<number>`count(*)::int` }).from(order),
+    db
+      .select()
+      .from(order)
+      .orderBy(desc(order.createdAt))
+      .limit(safePageSize)
+      .offset((safePage - 1) * safePageSize),
+  ]);
+
+  const total = countResult[0]?.count ?? 0;
+  const totalPages = Math.max(1, Math.ceil(total / safePageSize));
+
+  if (allOrders.length === 0) {
+    return { orders: [], total, page: safePage, totalPages };
+  }
 
   const orderIds = allOrders.map((o) => o.id);
   const allItems = await db
@@ -174,8 +189,13 @@ export async function getAdminOrdersWithItems(limit = 100) {
     itemsByOrderId.set(item.orderId, bucket);
   }
 
-  return allOrders.map((ord) => ({
-    ...ord,
-    items: itemsByOrderId.get(ord.id) ?? [],
-  }));
+  return {
+    orders: allOrders.map((ord) => ({
+      ...ord,
+      items: itemsByOrderId.get(ord.id) ?? [],
+    })),
+    total,
+    page: safePage,
+    totalPages,
+  };
 }

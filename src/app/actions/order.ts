@@ -11,7 +11,11 @@ import { getSiteConfig } from "@/lib/site-config";
 import { calculateCouponDiscount, calculateShippingCost } from "@/lib/pricing";
 import { notifyNewOrder } from "@/lib/notifications";
 import { sendTransactionalEmail } from "@/lib/email";
-import { expireStalePendingOrders } from "@/lib/expire-orders";
+import {
+  cancelPendingOrderAndRestore,
+  expireStalePendingOrders,
+} from "@/lib/expire-orders";
+import { escapeHtml } from "@/lib/sanitize";
 import { isZarinpalConfigured, requestZarinpalPayment } from "@/lib/payment";
 
 export interface CheckoutInput {
@@ -291,9 +295,13 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
         paymentUrl = zp.paymentUrl;
       } catch (paymentErr) {
         console.error("Zarinpal initiation failed:", paymentErr);
+        // Immediately release reserved stock & coupon usage instead of waiting 30 min
+        await cancelPendingOrderAndRestore(created.orderId).catch((err) =>
+          console.error("Rollback after Zarinpal init failure failed:", err),
+        );
         return {
           success: false,
-          error: "اتصال به درگاه پرداخت آنلاین ناموفق بود. لطفاً مجدداً تلاش کنید یا پرداخت در محل را انتخاب نمایید.",
+          error: "اتصال به درگاه پرداخت آنلاین ناموفق بود. موجودی کالا آزاد شد؛ لطفاً مجدداً تلاش کنید یا پرداخت در محل را انتخاب نمایید.",
         };
       }
     }
@@ -316,9 +324,9 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
         to: session.user.email,
         subject: `تایید ثبت سفارش ${created.orderId} - ${siteConfig.siteName}`,
         html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.8">
-          <p>سلام ${shipping.customerName} عزیز،</p>
-          <p>سفارش شما با کد <strong>${created.orderId}</strong> به مبلغ <strong>${created.finalTotal.toLocaleString("fa-IR")} تومان</strong> ثبت شد.</p>
-          <p>مقصد ارسال: ${shipping.province}، ${shipping.city}</p>
+          <p>سلام ${escapeHtml(shipping.customerName)} عزیز،</p>
+          <p>سفارش شما با کد <strong>${escapeHtml(created.orderId)}</strong> به مبلغ <strong>${created.finalTotal.toLocaleString("fa-IR")} تومان</strong> ثبت شد.</p>
+          <p>مقصد ارسال: ${escapeHtml(shipping.province)}، ${escapeHtml(shipping.city)}</p>
           <p>می‌توانید وضعیت سفارش خود را در پنل کاربری پیگیری کنید.</p>
         </div>`,
       });

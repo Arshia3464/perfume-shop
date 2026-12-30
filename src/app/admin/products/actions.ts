@@ -51,10 +51,14 @@ export async function createProduct(formData: FormData) {
     return { success: true };
   } catch (error) {
     console.error("Failed to create product:", error);
+    const knownUserError =
+      error instanceof Error &&
+      (error.message.includes("فرمت تصویر") || error.message.includes("حجم تصویر"));
     return {
       success: false,
-      error:
-        error instanceof Error ? error.message : "Product creation failed.",
+      error: knownUserError
+        ? error.message
+        : "خطا در ثبت محصول. لطفاً دوباره تلاش کنید.",
     };
   }
 }
@@ -123,9 +127,14 @@ export async function updateProduct(formData: FormData) {
     return { success: true };
   } catch (error) {
     console.error("Failed to update product:", error);
+    const knownUserError =
+      error instanceof Error &&
+      (error.message.includes("فرمت تصویر") || error.message.includes("حجم تصویر"));
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Product update failed.",
+      error: knownUserError
+        ? error.message
+        : "خطا در به‌روزرسانی محصول. لطفاً دوباره تلاش کنید.",
     };
   }
 }

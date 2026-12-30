@@ -165,7 +165,7 @@ export const order = pgTable(
     id: text("id").primaryKey(),
     userId: text("user_id")
       .notNull()
-      .references(() => user.id, { onDelete: "cascade" }),
+      .references(() => user.id, { onDelete: "restrict" }),
     total: integer("total").notNull(),
     shippingCost: integer("shipping_cost").notNull().default(0),
     discountAmount: integer("discount_amount").notNull().default(0),

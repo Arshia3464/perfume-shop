@@ -1,4 +1,5 @@
 import { env } from "@/env";
+import { escapeHtml } from "./sanitize";
 
 type OrderNotificationPayload = {
   orderId: string;
@@ -55,14 +56,14 @@ export async function notifyNewOrder(payload: OrderNotificationPayload): Promise
 
   const message = [
     `🛍️ <b>سفارش جدید ثبت شد</b>`,
-    `کد سفارش: <code>${payload.orderId}</code>`,
-    `مشتری: ${payload.customerName}`,
-    `موبایل: ${payload.customerPhone}`,
-    `مقصد: ${payload.province}، ${payload.city}`,
+    `کد سفارش: <code>${escapeHtml(payload.orderId)}</code>`,
+    `مشتری: ${escapeHtml(payload.customerName)}`,
+    `موبایل: ${escapeHtml(payload.customerPhone)}`,
+    `مقصد: ${escapeHtml(payload.province)}، ${escapeHtml(payload.city)}`,
     `تعداد اقلام: ${payload.itemCount}`,
     `مبلغ کل: <b>${payload.total.toLocaleString("fa-IR")} تومان</b>`,
     `روش پرداخت: ${paymentLabel}`,
-    `وضعیت: ${payload.status}`,
+    `وضعیت: ${escapeHtml(payload.status)}`,
   ].join("\n");
 
   await Promise.allSettled([
@@ -80,10 +81,10 @@ export async function notifyOrderStatusChanged(payload: {
 }): Promise<void> {
   const message = [
     `📦 <b>تغییر وضعیت سفارش</b>`,
-    `کد سفارش: <code>${payload.orderId}</code>`,
-    `مشتری: ${payload.customerName || "نامشخص"} (${payload.customerPhone || "-"})`,
-    `وضعیت قبلی: ${payload.previousStatus}`,
-    `وضعیت جدید: <b>${payload.newStatus}</b>`,
+    `کد سفارش: <code>${escapeHtml(payload.orderId)}</code>`,
+    `مشتری: ${escapeHtml(payload.customerName || "نامشخص")} (${escapeHtml(payload.customerPhone || "-")})`,
+    `وضعیت قبلی: ${escapeHtml(payload.previousStatus)}`,
+    `وضعیت جدید: <b>${escapeHtml(payload.newStatus)}</b>`,
   ].join("\n");
 
   await Promise.allSettled([

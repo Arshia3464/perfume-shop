@@ -46,10 +46,14 @@ export async function createSlider(formData: FormData) {
     return { success: true };
   } catch (error) {
     console.error("Failed to upload and create slider:", error);
+    const knownUserError =
+      error instanceof Error &&
+      (error.message.includes("فرمت تصویر") || error.message.includes("حجم تصویر"));
     return {
       success: false,
-      error:
-        error instanceof Error ? error.message : "Slider creation failed.",
+      error: knownUserError
+        ? error.message
+        : "خطا در ثبت اسلاید. لطفاً دوباره تلاش کنید.",
     };
   }
 }
@@ -118,9 +122,14 @@ export async function updateSlider(formData: FormData) {
     return { success: true };
   } catch (error) {
     console.error("Failed to update slider:", error);
+    const knownUserError =
+      error instanceof Error &&
+      (error.message.includes("فرمت تصویر") || error.message.includes("حجم تصویر"));
     return {
       success: false,
-      error: error instanceof Error ? error.message : "Slider update failed.",
+      error: knownUserError
+        ? error.message
+        : "خطا در به‌روزرسانی اسلاید. لطفاً دوباره تلاش کنید.",
     };
   }
 }

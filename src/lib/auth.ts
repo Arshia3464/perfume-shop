@@ -5,6 +5,7 @@ import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { env } from "@/env";
 import { sendTransactionalEmail } from "./email";
+import { escapeHtml } from "./sanitize";
 
 const extraTrustedOrigins = env.TRUSTED_ORIGINS
   ? env.TRUSTED_ORIGINS.split(",")
@@ -29,13 +30,15 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     async sendResetPassword({ user, url }) {
+      const safeName = escapeHtml(user.name || "کاربر گرامی");
+      const safeUrl = escapeHtml(url);
       const sent = await sendTransactionalEmail({
         to: user.email,
         subject: "بازیابی رمز عبور",
         html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.8">
-          <p>سلام ${user.name || "کاربر گرامی"}،</p>
+          <p>سلام ${safeName}،</p>
           <p>برای تنظیم رمز عبور جدید روی لینک زیر کلیک کنید:</p>
-          <p><a href="${url}">تغییر رمز عبور</a></p>
+          <p><a href="${safeUrl}">تغییر رمز عبور</a></p>
           <p style="color:#666;font-size:12px">اگر این درخواست از طرف شما نبوده، این ایمیل را نادیده بگیرید.</p>
         </div>`,
       });
