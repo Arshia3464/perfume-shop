@@ -77,3 +77,6 @@ jobs:
         env:
           NODE_ENV: production
         run: pnpm run build
+
+      - name: Verify Production Docker Image Build
+        run: docker build --target runner -t perfume-shop-ci .

@@ -49,6 +49,11 @@ const envSchema = z.object({
   TELEGRAM_BOT_TOKEN: optionalNonEmpty,
   TELEGRAM_CHAT_ID: optionalNonEmpty,
   ORDER_WEBHOOK_URL: optionalNonEmpty,
+
+  // Optional transactional email (Resend) & cron protection
+  RESEND_API_KEY: optionalNonEmpty,
+  EMAIL_FROM: optionalNonEmpty,
+  CRON_SECRET: optionalNonEmpty,
 });
 
 export const env = envSchema.parse(process.env);

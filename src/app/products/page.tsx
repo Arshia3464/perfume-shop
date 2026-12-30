@@ -67,6 +67,7 @@ export default async function ProductsPage({
       ilike(product.name, pattern),
       ilike(product.brand, pattern),
       ilike(product.tags, pattern),
+      ilike(product.description, pattern),
     );
     if (searchCond) conditions.push(searchCond);
   }

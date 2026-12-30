@@ -20,6 +20,12 @@ export const PRODUCT_SEASONS = [
   "all-season",
 ] as const;
 
+export function normalizeDigits(value: string): string {
+  return value
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
+
 export const orderInputSchema = z.object({
   customerName: z
     .string()
@@ -28,8 +34,12 @@ export const orderInputSchema = z.object({
     .max(100, "نام و نام خانوادگی بیش از حد طولانی است."),
   customerPhone: z
     .string()
-    .trim()
-    .regex(/^09\d{9}$/, "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود."),
+    .transform((v) => normalizeDigits(v).replace(/[\s-]/g, ""))
+    .pipe(
+      z
+        .string()
+        .regex(/^09\d{9}$/, "شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود."),
+    ),
   province: z.string().trim().min(2, "انتخاب استان الزامی است."),
   city: z.string().trim().min(2, "انتخاب شهر الزامی است."),
   shippingAddress: z
@@ -39,8 +49,10 @@ export const orderInputSchema = z.object({
     .max(500, "نشانی پستی بیش از حد طولانی است."),
   postalCode: z
     .string()
-    .trim()
-    .regex(/^\d{10}$/, "کد پستی باید دقیقاً ۱۰ رقم باشد."),
+    .transform((v) => normalizeDigits(v).replace(/[\s-]/g, ""))
+    .pipe(
+      z.string().regex(/^\d{10}$/, "کد پستی باید دقیقاً ۱۰ رقم باشد."),
+    ),
 });
 
 export const orderStatusSchema = z.enum(ORDER_STATUSES);

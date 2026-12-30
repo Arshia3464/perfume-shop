@@ -260,13 +260,25 @@ export default async function UserOrdersPage() {
                     ))}
                   </div>
 
-                  {/* Shipping address footer banner strip */}
-                  {o.shippingAddress && (
-                    <div className="px-4 py-2.5 bg-secondary/5 border-t border-secondary/30 text-[10px] text-neutral-400 flex items-center gap-1.5 font-medium">
-                      <IoLocationOutline className="w-3 h-3 text-accent shrink-0" />
-                      <span className="truncate">
-                        نشانی ارسال: {o.shippingAddress}
-                      </span>
+                  {/* Shipping address & postal tracking footer */}
+                  {(o.shippingAddress || o.trackingCode) && (
+                    <div className="px-4 py-2.5 bg-secondary/5 border-t border-secondary/30 text-[10px] text-neutral-400 flex flex-wrap items-center justify-between gap-2 font-medium">
+                      {o.shippingAddress && (
+                        <span className="flex items-center gap-1.5 truncate">
+                          <IoLocationOutline className="w-3 h-3 text-accent shrink-0" />
+                          <span className="truncate">
+                            نشانی ارسال: {o.shippingAddress}
+                          </span>
+                        </span>
+                      )}
+                      {o.trackingCode && (
+                        <span className="text-primary font-bold">
+                          کد رهگیری پستی:{" "}
+                          <span className="font-mono text-accent select-all">
+                            {o.trackingCode}
+                          </span>
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

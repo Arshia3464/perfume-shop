@@ -8,8 +8,18 @@ import { requireUser } from "@/lib/session";
 import { cartQuantitySchema } from "@/lib/validation";
 
 export async function updateCartQuantity(cartItemId: string, quantity: number) {
-  const session = await requireUser();
-  const parsed = cartQuantitySchema.parse({ cartItemId, quantity });
+  let session;
+  try {
+    session = await requireUser();
+  } catch {
+    return { success: false, error: "UNAUTHORIZED" };
+  }
+
+  const parsedResult = cartQuantitySchema.safeParse({ cartItemId, quantity });
+  if (!parsedResult.success) {
+    return { success: false, error: "INVALID_INPUT" };
+  }
+  const parsed = parsedResult.data;
 
   if (parsed.quantity <= 0) {
     await db
@@ -36,7 +46,7 @@ export async function updateCartQuantity(cartItemId: string, quantity: number) {
       )
       .limit(1);
 
-    if (!row) return;
+    if (!row) return { success: false, error: "NOT_FOUND" };
 
     const clampedQty = Math.min(parsed.quantity, Math.max(1, row.stock));
 
@@ -53,10 +63,16 @@ export async function updateCartQuantity(cartItemId: string, quantity: number) {
 
   revalidatePath("/cart");
   revalidatePath("/dashboard");
+  return { success: true };
 }
 
 export async function removeFromCart(cartItemId: string) {
-  const session = await requireUser();
+  let session;
+  try {
+    session = await requireUser();
+  } catch {
+    return { success: false, error: "UNAUTHORIZED" };
+  }
 
   await db
     .delete(cartItem)
@@ -66,4 +82,5 @@ export async function removeFromCart(cartItemId: string) {
 
   revalidatePath("/cart");
   revalidatePath("/dashboard");
+  return { success: true };
 }

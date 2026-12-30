@@ -62,12 +62,13 @@ export function resetRateLimitStore() {
 }
 
 export function getClientIp(headers: Headers): string {
+  // Prefer X-Real-IP set directly by Caddy ({remote_host}) to prevent X-Forwarded-For spoofing
+  const realIp = headers.get("x-real-ip")?.trim();
+  if (realIp) return realIp;
   const forwarded = headers.get("x-forwarded-for");
   if (forwarded) {
     const first = forwarded.split(",")[0]?.trim();
     if (first) return first;
   }
-  const realIp = headers.get("x-real-ip")?.trim();
-  if (realIp) return realIp;
   return "unknown";
 }

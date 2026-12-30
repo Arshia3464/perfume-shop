@@ -16,6 +16,7 @@ export default async function AdminOrdersPage() {
     customerPhone: ord.customerPhone,
     city: ord.city,
     shippingAddress: ord.shippingAddress,
+    trackingCode: ord.trackingCode,
     createdAt: ord.createdAt,
     items: ord.items.map((item) => ({
       id: item.id,

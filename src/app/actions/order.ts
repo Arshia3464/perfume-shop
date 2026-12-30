@@ -10,6 +10,8 @@ import { checkRateLimit } from "@/lib/rate-limit";
 import { getSiteConfig } from "@/lib/site-config";
 import { calculateCouponDiscount, calculateShippingCost } from "@/lib/pricing";
 import { notifyNewOrder } from "@/lib/notifications";
+import { sendTransactionalEmail } from "@/lib/email";
+import { expireStalePendingOrders } from "@/lib/expire-orders";
 import { isZarinpalConfigured, requestZarinpalPayment } from "@/lib/payment";
 
 export interface CheckoutInput {
@@ -119,6 +121,9 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
 
     const normalizedCoupon = input.couponCode?.trim().toUpperCase() || null;
     const siteConfig = getSiteConfig();
+
+    // Free up any abandoned unpaid Zarinpal orders older than 30 min before checking stock
+    await expireStalePendingOrders().catch(() => {});
 
     const created = await db.transaction(async (tx) => {
       // Always read authoritative cart items and current DB prices on the server
@@ -293,7 +298,7 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
       }
     }
 
-    // Fire-and-forget notification to store owner
+    // Fire-and-forget notification to store owner & confirmation email to customer
     void notifyNewOrder({
       orderId: created.orderId,
       customerName: shipping.customerName,
@@ -305,6 +310,19 @@ export async function createCashOnDeliveryOrder(input: CheckoutInput) {
       status: created.initialStatus,
       itemCount: created.itemCount,
     });
+
+    if (session.user.email) {
+      void sendTransactionalEmail({
+        to: session.user.email,
+        subject: `تایید ثبت سفارش ${created.orderId} - ${siteConfig.siteName}`,
+        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.8">
+          <p>سلام ${shipping.customerName} عزیز،</p>
+          <p>سفارش شما با کد <strong>${created.orderId}</strong> به مبلغ <strong>${created.finalTotal.toLocaleString("fa-IR")} تومان</strong> ثبت شد.</p>
+          <p>مقصد ارسال: ${shipping.province}، ${shipping.city}</p>
+          <p>می‌توانید وضعیت سفارش خود را در پنل کاربری پیگیری کنید.</p>
+        </div>`,
+      });
+    }
 
     revalidatePath("/cart");
     revalidatePath("/");

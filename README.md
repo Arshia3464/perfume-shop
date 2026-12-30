@@ -172,8 +172,22 @@ TELEGRAM_CHAT_ID=123456789
 ```
 Then run `docker compose up -d app`.
 
-### Automated Daily Database Backups
-Make the backup script executable and schedule a daily cron job (keeps 14 days of gzipped PostgreSQL dumps in `./backups/`):
+### Transactional Email (Password Reset & Order Confirmations)
+To enable password reset emails and customer order confirmations, set your [Resend](https://resend.com) credentials in `.env` and restart `app`:
+```env
+RESEND_API_KEY=re_xxxxxxxxx
+EMAIL_FROM=no-reply@yourdomain.com
+```
+
+### Uptime Monitoring & Pending Order Expiry Cron
+- Point a free uptime monitor (e.g. UptimeRobot) at `https://shop.yourdomain.com/api/health`.
+- Optional cron (every 15 minutes) to release reserved stock from abandoned unpaid online-payment orders:
+  ```cron
+  */15 * * * * curl -fsS -X POST -H "Authorization: Bearer YOUR_CRON_SECRET" https://shop.yourdomain.com/api/cron/expire-pending > /dev/null
+  ```
+
+### Automated Daily Database & Media Backups
+Make the backup script executable and schedule a daily cron job (backs up both PostgreSQL and RustFS `storagedata` to `./backups/` with 14-day retention; set `BACKUP_RCLONE_REMOTE` in `.env` to also copy backups off-server):
 ```bash
 chmod +x scripts/backup.sh
 ./scripts/backup.sh
@@ -216,7 +230,7 @@ Migrations (`migrate`) run automatically before `app` restarts.
    ```
    - Storefront: `http://localhost:3000`
    - RustFS Web Console: `http://localhost:9001`
-   - Seeded Admin: `admin@example.com` / `admin123456`
+   - Seeded demo accounts are defined in `src/db/seed.ts` (for local development only — always use `db:create-admin` in production).
 
 ---
 

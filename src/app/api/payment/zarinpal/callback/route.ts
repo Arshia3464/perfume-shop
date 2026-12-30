@@ -1,5 +1,5 @@
 import { db } from "@/db";
-import { order, orderItem, product } from "@/db/schema";
+import { coupon, order, orderItem, product } from "@/db/schema";
 import { eq, sql } from "drizzle-orm";
 import { verifyZarinpalPayment } from "@/lib/payment";
 import { notifyOrderStatusChanged } from "@/lib/notifications";
@@ -33,6 +33,13 @@ async function cancelAndRestoreStock(orderId: string) {
           })
           .where(eq(product.id, item.productId));
       }
+    }
+
+    if (existing.couponCode) {
+      await tx
+        .update(coupon)
+        .set({ usedCount: sql`GREATEST(0, ${coupon.usedCount} - 1)` })
+        .where(eq(coupon.code, existing.couponCode));
     }
 
     await tx

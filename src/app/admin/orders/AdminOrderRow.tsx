@@ -1,7 +1,11 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import { updateOrderStatus } from "@/app/actions/order-admin";
+import {
+  updateOrderStatus,
+  updateOrderTrackingCode,
+} from "@/app/actions/order-admin";
+import { getAllowedNextStatuses } from "@/lib/order-state";
 
 type OrderItemSnapshot = {
   id: string;
@@ -20,6 +24,7 @@ type Props = {
     customerPhone: string | null;
     city: string | null;
     shippingAddress: string | null;
+    trackingCode?: string | null;
     createdAt: Date | null;
     items: OrderItemSnapshot[];
   };
@@ -27,8 +32,28 @@ type Props = {
 
 export default function AdminOrderRow({ initialOrder }: Props) {
   const [status, setStatus] = useState(initialOrder.status);
+  const [trackingCode, setTrackingCode] = useState(
+    initialOrder.trackingCode || "",
+  );
+  const [trackingSaved, setTrackingSaved] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  const allowedNext = getAllowedNextStatuses(status);
+  const isTerminal = allowedNext.length === 0;
+
+  const handleSaveTracking = () => {
+    setErrorMsg(null);
+    setTrackingSaved(false);
+    startTransition(async () => {
+      const res = await updateOrderTrackingCode(initialOrder.id, trackingCode);
+      if (res.success) {
+        setTrackingSaved(true);
+      } else {
+        setErrorMsg(res.error || "خطا در ذخیره کد رهگیری");
+      }
+    });
+  };
 
   const handleStatusUpdate = (newStatus: string) => {
     const previousStatus = status;
@@ -125,17 +150,28 @@ export default function AdminOrderRow({ initialOrder }: Props) {
               تغییر وضعیت سفارش:
             </label>
             <select
-              disabled={isPending}
+              disabled={isPending || isTerminal}
               value={status}
               onChange={(e) => handleStatusUpdate(e.target.value)}
               className="p-1.5 bg-background border border-border rounded-xl text-xs font-medium cursor-pointer focus:outline-none disabled:opacity-50"
             >
-              <option value="pending">در انتظار بررسی</option>
-              <option value="processing">در حال آماده‌سازی</option>
-              <option value="paid">تایید و پرداخت شده</option>
-              <option value="shipped">ارسال شده</option>
-              <option value="delivered">تحویل نهایی شده</option>
-              <option value="cancelled">لغو شده</option>
+              {[
+                { id: "pending", label: "در انتظار بررسی" },
+                { id: "processing", label: "در حال آماده‌سازی" },
+                { id: "paid", label: "تایید و پرداخت شده" },
+                { id: "shipped", label: "ارسال شده" },
+                { id: "delivered", label: "تحویل نهایی شده" },
+                { id: "cancelled", label: "لغو شده" },
+              ].map((opt) => {
+                const disabled =
+                  opt.id !== status &&
+                  !allowedNext.includes(opt.id as (typeof allowedNext)[number]);
+                return (
+                  <option key={opt.id} value={opt.id} disabled={disabled}>
+                    {opt.label}
+                  </option>
+                );
+              })}
             </select>
           </div>
           {errorMsg && (
@@ -167,6 +203,35 @@ export default function AdminOrderRow({ initialOrder }: Props) {
             نشانی تحویل محموله:
           </strong>{" "}
           {initialOrder.shippingAddress || "ثبت نشده"}
+        </div>
+        <div className="md:col-span-3 flex flex-wrap items-center gap-2 pt-2 border-t border-border/30">
+          <label className="text-[11px] font-semibold text-foreground shrink-0">
+            کد رهگیری پستی:
+          </label>
+          <input
+            type="text"
+            dir="ltr"
+            value={trackingCode}
+            onChange={(e) => {
+              setTrackingCode(e.target.value);
+              setTrackingSaved(false);
+            }}
+            placeholder="مثال: 24589000011223344556"
+            className="flex-1 min-w-[180px] px-2.5 py-1 bg-secondary/10 border border-border rounded-lg text-xs font-mono text-left text-foreground outline-none focus:border-accent"
+          />
+          <button
+            type="button"
+            disabled={isPending}
+            onClick={handleSaveTracking}
+            className="px-3 py-1 rounded-lg bg-primary text-background text-[11px] font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
+          >
+            ذخیره
+          </button>
+          {trackingSaved && (
+            <span className="text-[11px] text-emerald-600 font-medium">
+              ذخیره شد
+            </span>
+          )}
         </div>
       </div>
 

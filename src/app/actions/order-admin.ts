@@ -1,12 +1,14 @@
 "use server";
 
 import { db } from "@/db";
-import { order, orderItem, product } from "@/db/schema";
+import { coupon, order, orderItem, product } from "@/db/schema";
 import { eq, desc, inArray, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { requireAdmin } from "@/lib/session";
 import { orderStatusSchema } from "@/lib/validation";
+import { canTransitionOrderStatus } from "@/lib/order-state";
 import { notifyOrderStatusChanged } from "@/lib/notifications";
+import { expireStalePendingOrders } from "@/lib/expire-orders";
 
 export async function updateOrderStatus(orderId: string, newStatus: string) {
   try {
@@ -35,13 +37,19 @@ export async function updateOrderStatus(orderId: string, newStatus: string) {
         .limit(1);
 
       if (!existingOrder) {
-        return null;
+        return { error: "سفارش مورد نظر یافت نشد." as const };
       }
 
       const previousStatus = existingOrder.status;
       const nextStatus = parsedStatus.data;
 
-      // Restore inventory once when transitioning into "cancelled"
+      if (!canTransitionOrderStatus(previousStatus, nextStatus)) {
+        return {
+          error: `تغییر وضعیت از «${previousStatus}» به «${nextStatus}» مجاز نیست.` as const,
+        };
+      }
+
+      // Restore inventory and coupon usage once when transitioning into terminal "cancelled"
       if (previousStatus !== "cancelled" && nextStatus === "cancelled") {
         const items = await tx
           .select()
@@ -59,6 +67,13 @@ export async function updateOrderStatus(orderId: string, newStatus: string) {
               .where(eq(product.id, item.productId));
           }
         }
+
+        if (existingOrder.couponCode) {
+          await tx
+            .update(coupon)
+            .set({ usedCount: sql`GREATEST(0, ${coupon.usedCount} - 1)` })
+            .where(eq(coupon.code, existingOrder.couponCode));
+        }
       }
 
       await tx
@@ -74,8 +89,8 @@ export async function updateOrderStatus(orderId: string, newStatus: string) {
       };
     });
 
-    if (!result) {
-      return { success: false, error: "سفارش مورد نظر یافت نشد." };
+    if ("error" in result) {
+      return { success: false, error: result.error };
     }
 
     if (result.previousStatus !== result.nextStatus) {
@@ -100,8 +115,43 @@ export async function updateOrderStatus(orderId: string, newStatus: string) {
   }
 }
 
+export async function updateOrderTrackingCode(
+  orderId: string,
+  trackingCode: string,
+) {
+  try {
+    await requireAdmin();
+  } catch {
+    return { success: false, error: "دسترسی غیرمجاز." };
+  }
+
+  const trimmed = trackingCode.trim();
+  if (!orderId.trim() || trimmed.length > 64) {
+    return { success: false, error: "کد رهگیری نامعتبر است." };
+  }
+
+  try {
+    await db
+      .update(order)
+      .set({ trackingCode: trimmed || null })
+      .where(eq(order.id, orderId));
+
+    revalidatePath("/admin/orders");
+    revalidatePath("/dashboard/orders");
+    return { success: true };
+  } catch (error) {
+    console.error("Failed to update tracking code:", error);
+    return { success: false, error: "خطا در ذخیره کد رهگیری." };
+  }
+}
+
 export async function getAdminOrdersWithItems(limit = 100) {
   await requireAdmin();
+
+  // Opportunistically expire abandoned unpaid online orders older than 30 min
+  await expireStalePendingOrders().catch((err) =>
+    console.error("Order expiry sweep error:", err),
+  );
 
   const allOrders = await db
     .select()
@@ -111,7 +161,6 @@ export async function getAdminOrdersWithItems(limit = 100) {
 
   if (allOrders.length === 0) return [];
 
-  // Single batched query instead of N+1
   const orderIds = allOrders.map((o) => o.id);
   const allItems = await db
     .select()

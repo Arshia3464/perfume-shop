@@ -139,8 +139,6 @@ function SectionEyebrow({ children }: { children: React.ReactNode }) {
 // ─── Main About Page ──────────────────────────────────────────────────────────
 
 export default function AboutPage() {
-  const formattedYear = (1401).toLocaleString("fa-IR", { useGrouping: false });
-  const formattedDecants = (18000).toLocaleString("fa-IR");
   const formattedPurity = (100).toLocaleString("fa-IR");
 
   return (
@@ -204,10 +202,10 @@ export default function AboutPage() {
               {/* Top Badge */}
               <div className="relative z-20 flex justify-between items-center">
                 <span className="rounded-md border border-amber-500/30 bg-amber-950/60 backdrop-blur-md px-3 py-1 text-[10px] font-medium text-amber-200">
-                  آرشیو اختصاصی رویال
+                  کلکسیون اورجینال
                 </span>
                 <span className="text-[10px] font-mono text-background/70 tracking-widest uppercase">
-                  EST. {formattedYear}
+                  ORIGINAL FLACONS
                 </span>
               </div>
 
@@ -258,29 +256,29 @@ export default function AboutPage() {
               </div>
             </FadeUp>
 
-            {/* Dark Accent Stat Box */}
+            {/* Dark Accent Highlights Box */}
             <FadeUp delay={0.1}>
               <div className="rounded-3xl bg-primary text-background p-6 md:p-7 grid grid-cols-2 gap-4">
                 <div className="space-y-1 border-l border-background/15 pl-4">
                   <span className="text-[10px] text-neutral-400 font-bold block">
-                    دکانت‌های تحویل‌شده
+                    پوشش ارسال
                   </span>
                   <p className="text-2xl md:text-3xl font-black text-background">
-                    +{formattedDecants}
+                    ۳۱ استان
                   </p>
                   <span className="text-[10px] text-accent font-medium block">
-                    در سراسر ایران
+                    بسته‌بندی ایمن سراسر ایران
                   </span>
                 </div>
                 <div className="space-y-1 pr-2">
                   <span className="text-[10px] text-neutral-400 font-bold block">
-                    خلوص عصاره انتقالی
+                    خلوص عطر
                   </span>
                   <p className="text-2xl md:text-3xl font-black text-background">
                     {formattedPurity}٪
                   </p>
                   <span className="text-[10px] text-neutral-300 font-medium block">
-                    مستقیم از باتل اورجینال
+                    بدون رقیق‌سازی از باتل اصلی
                   </span>
                 </div>
               </div>

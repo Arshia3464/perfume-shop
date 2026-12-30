@@ -4,6 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { db } from "@/db";
 import * as schema from "@/db/schema";
 import { env } from "@/env";
+import { sendTransactionalEmail } from "./email";
 
 const extraTrustedOrigins = env.TRUSTED_ORIGINS
   ? env.TRUSTED_ORIGINS.split(",")
@@ -28,7 +29,19 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     async sendResetPassword({ user, url }) {
-      // Forward to configured webhook if present; otherwise log for server operator
+      const sent = await sendTransactionalEmail({
+        to: user.email,
+        subject: "بازیابی رمز عبور",
+        html: `<div dir="rtl" style="font-family:sans-serif;line-height:1.8">
+          <p>سلام ${user.name || "کاربر گرامی"}،</p>
+          <p>برای تنظیم رمز عبور جدید روی لینک زیر کلیک کنید:</p>
+          <p><a href="${url}">تغییر رمز عبور</a></p>
+          <p style="color:#666;font-size:12px">اگر این درخواست از طرف شما نبوده، این ایمیل را نادیده بگیرید.</p>
+        </div>`,
+      });
+
+      if (sent) return;
+
       if (env.ORDER_WEBHOOK_URL) {
         try {
           await fetch(env.ORDER_WEBHOOK_URL, {
@@ -46,9 +59,15 @@ export const auth = betterAuth({
           console.error("Failed to dispatch password reset webhook:", err);
         }
       }
-      console.info(
-        `[Password Reset] Email: ${user.email} | Reset URL: ${url}`,
-      );
+
+      // Only print reset URLs in local development; never leak tokens to production logs
+      if (process.env.NODE_ENV !== "production") {
+        console.info(`[DEV Password Reset] Email: ${user.email} | URL: ${url}`);
+      } else {
+        console.warn(
+          `[Password Reset] No email provider configured (set RESEND_API_KEY + EMAIL_FROM). Reset requested for ${user.email}.`,
+        );
+      }
     },
   },
 
@@ -58,6 +77,7 @@ export const auth = betterAuth({
         type: "string",
         defaultValue: "user",
         returned: true,
+        input: false, // CRITICAL: prevents privilege escalation during sign-up/profile updates
       },
     },
   },

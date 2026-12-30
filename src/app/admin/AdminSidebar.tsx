@@ -14,6 +14,7 @@ import {
   FiChevronLeft,
   FiActivity,
   FiHome,
+  FiTag,
 } from "react-icons/fi";
 
 export default function AdminSidebar() {
@@ -44,6 +45,12 @@ export default function AdminSidebar() {
       label: "بررسی سفارش‌ها",
       href: "/admin/orders",
       icon: <FiShoppingBag className="w-4 h-4" />,
+    },
+    {
+      id: "coupons",
+      label: "کدهای تخفیف",
+      href: "/admin/coupons",
+      icon: <FiTag className="w-4 h-4" />,
     },
     {
       id: "users",

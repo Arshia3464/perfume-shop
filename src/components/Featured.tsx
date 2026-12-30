@@ -212,10 +212,6 @@ export default function FeaturedSection({
 }: {
   spotlightProduct?: SpotlightProduct | null;
 }) {
-  const formattedBrandCount = (200).toLocaleString("fa-IR");
-  const formattedClientCount = (5000).toLocaleString("fa-IR");
-  const formattedSatisfactionCount = (98).toLocaleString("fa-IR");
-
   const spotlightImage = spotlightProduct?.image || "/main1.avif";
   const spotlightName = spotlightProduct?.name || "کلکسیون ویژه رویال";
   const spotlightBrand = spotlightProduct?.brand || "House of Royal";
@@ -356,20 +352,20 @@ export default function FeaturedSection({
               </p>
             </FadeUp>
 
-            {/* Micro Stats Columns Mapping */}
+            {/* Grounded store highlights */}
             <div className="flex flex-col gap-3.5 border-t border-secondary/60 pt-4 mt-2">
               {[
                 {
-                  num: `${formattedBrandCount}+`,
-                  label: "خانه عطر و برند بین‌المللی",
+                  num: "۱۰۰٪",
+                  label: "تضمین اصالت کالا و بچ‌کد معتبر",
                 },
                 {
-                  num: `${formattedClientCount}+`,
-                  label: "مخاطب همراه و وفادار",
+                  num: "۳۱ استان",
+                  label: "پوشش ارسال به سراسر ایران",
                 },
                 {
-                  num: `${formattedSatisfactionCount}٪`,
-                  label: "شاخص رضایت و تضمین اصالت",
+                  num: "پشتیبانی",
+                  label: "مشاوره انتخاب عطر پیش از خرید",
                 },
               ].map((stat, idx) => (
                 <FadeUp key={idx} delay={0.15 + idx * 0.04}>

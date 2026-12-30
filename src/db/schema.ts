@@ -172,6 +172,7 @@ export const order = pgTable(
     couponCode: text("coupon_code"),
     paymentMethod: text("payment_method").notNull().default("cod"), // "cod" | "zarinpal"
     paymentRef: text("payment_ref"),
+    trackingCode: text("tracking_code"),
     status: text("status").notNull().default("processing"), // "pending" | "processing" | "paid" | "shipped" | "delivered" | "cancelled"
     customerName: text("customer_name"),
     customerPhone: text("customer_phone"),

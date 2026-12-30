@@ -9,11 +9,19 @@
 
 x-db-url: &db-url postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}@db:5432/${POSTGRES_DB:-perfumedb}
 
+x-logging: &default-logging
+  driver: "json-file"
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   # 1. Caddy: Automatic HTTPS reverse proxy (the ONLY service exposed to the internet)
   caddy:
     image: caddy:2-alpine
     restart: unless-stopped
+    mem_limit: 256m
+    logging: *default-logging
     ports:
       - "80:80"
       - "443:443"
@@ -36,6 +44,8 @@ services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
@@ -52,6 +62,8 @@ services:
   storage:
     image: rustfs/rustfs:latest
     restart: unless-stopped
+    mem_limit: 512m
+    logging: *default-logging
     environment:
       RUSTFS_ACCESS_KEY: ${S3_ACCESS_KEY:?Set S3_ACCESS_KEY in .env}
       RUSTFS_SECRET_KEY: ${S3_SECRET_KEY:?Set S3_SECRET_KEY in .env}
@@ -146,6 +158,8 @@ services:
       target: runner
     image: perfume-shop-app
     restart: unless-stopped
+    mem_limit: 768m
+    logging: *default-logging
     environment:
       DATABASE_URL: *db-url
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET in .env (openssl rand -base64 32)}
@@ -177,6 +191,10 @@ services:
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
       ORDER_WEBHOOK_URL: ${ORDER_WEBHOOK_URL:-}
+      # Optional Transactional Email (Resend) & Cron Secret
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      CRON_SECRET: ${CRON_SECRET:-}
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/health || exit 1"]
       interval: 10s
