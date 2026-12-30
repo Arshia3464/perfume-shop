@@ -37,36 +37,39 @@ export default async function AdminOrdersPage({
   }));
 
   return (
-    <div className="space-y-6 w-full">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h1 className="text-xl font-black tracking-tight">مدیریت سفارش‌ها</h1>
-          <p className="text-xs text-muted-foreground mt-1">
-            بررسی جزئیات سفارش‌ها و به‌روزرسانی وضعیت ارسال ({total.toLocaleString("fa-IR")} سفارش)
-          </p>
-        </div>
+    <div className="space-y-6 w-full max-w-5xl">
+      <div className="border-b border-primary/10 pb-5">
+        <span className="text-[10px] uppercase tracking-widest text-accent font-semibold block mb-1">
+          Orders
+        </span>
+        <h1 className="text-2xl font-light tracking-tight text-primary">
+          مدیریت سفارش‌ها
+        </h1>
+        <p className="text-xs text-primary/45 mt-1">
+          روی هر سفارش کلیک کنید تا جزئیات اقلام، آدرس و کد رهگیری باز شود ({total.toLocaleString("fa-IR")} سفارش)
+        </p>
       </div>
 
       <AdminOrdersClientManager initialOrders={serializedOrders} />
 
       {totalPages > 1 && (
-        <div className="pt-4 flex items-center justify-center gap-3 text-xs font-bold">
+        <div className="pt-4 flex items-center justify-center gap-3 text-xs font-medium">
           {page > 1 && (
             <Link
               href={`/admin/orders?page=${page - 1}`}
-              className="px-4 py-2 rounded-xl border border-secondary/60 bg-secondary/10 hover:border-accent transition"
+              className="px-4 py-2 rounded-xl border border-primary/10 bg-secondary/25 hover:border-accent transition"
             >
               صفحه قبل
             </Link>
           )}
-          <span className="text-muted-foreground">
+          <span className="text-primary/50">
             صفحه {page.toLocaleString("fa-IR")} از{" "}
             {totalPages.toLocaleString("fa-IR")}
           </span>
           {page < totalPages && (
             <Link
               href={`/admin/orders?page=${page + 1}`}
-              className="px-4 py-2 rounded-xl border border-secondary/60 bg-secondary/10 hover:border-accent transition"
+              className="px-4 py-2 rounded-xl border border-primary/10 bg-secondary/25 hover:border-accent transition"
             >
               صفحه بعد
             </Link>

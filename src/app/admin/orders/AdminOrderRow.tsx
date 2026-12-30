@@ -6,6 +6,13 @@ import {
   updateOrderTrackingCode,
 } from "@/app/actions/order-admin";
 import { getAllowedNextStatuses } from "@/lib/order-state";
+import {
+  FiChevronDown,
+  FiMapPin,
+  FiPhone,
+  FiPackage,
+  FiCheck,
+} from "react-icons/fi";
 
 type OrderItemSnapshot = {
   id: string;
@@ -30,7 +37,53 @@ type Props = {
   };
 };
 
+const STATUS_STYLES: Record<
+  string,
+  { label: string; dot: string; badge: string }
+> = {
+  pending: {
+    label: "در انتظار بررسی",
+    dot: "bg-amber-600",
+    badge: "bg-amber-500/10 text-amber-800",
+  },
+  processing: {
+    label: "در حال آماده‌سازی",
+    dot: "bg-accent",
+    badge: "bg-accent/20 text-primary",
+  },
+  paid: {
+    label: "پرداخت شده",
+    dot: "bg-emerald-600",
+    badge: "bg-emerald-600/10 text-emerald-800",
+  },
+  shipped: {
+    label: "ارسال شده",
+    dot: "bg-indigo-600",
+    badge: "bg-indigo-600/10 text-indigo-800",
+  },
+  delivered: {
+    label: "تحویل شده",
+    dot: "bg-primary/40",
+    badge: "bg-primary/8 text-primary/65",
+  },
+  cancelled: {
+    label: "لغو شده",
+    dot: "bg-rose-600",
+    badge: "bg-rose-600/10 text-rose-700",
+  },
+};
+
+const STATUS_OPTIONS = [
+  { id: "pending", label: "در انتظار بررسی" },
+  { id: "processing", label: "در حال آماده‌سازی" },
+  { id: "paid", label: "پرداخت شده" },
+  { id: "shipped", label: "ارسال شده" },
+  { id: "delivered", label: "تحویل شده" },
+  { id: "cancelled", label: "لغو شده" },
+] as const;
+
 export default function AdminOrderRow({ initialOrder }: Props) {
+  const [expanded, setExpanded] = useState(false);
   const [status, setStatus] = useState(initialOrder.status);
   const [trackingCode, setTrackingCode] = useState(
     initialOrder.trackingCode || "",
@@ -41,19 +94,8 @@ export default function AdminOrderRow({ initialOrder }: Props) {
 
   const allowedNext = getAllowedNextStatuses(status);
   const isTerminal = allowedNext.length === 0;
-
-  const handleSaveTracking = () => {
-    setErrorMsg(null);
-    setTrackingSaved(false);
-    startTransition(async () => {
-      const res = await updateOrderTrackingCode(initialOrder.id, trackingCode);
-      if (res.success) {
-        setTrackingSaved(true);
-      } else {
-        setErrorMsg(res.error || "خطا در ذخیره کد رهگیری");
-      }
-    });
-  };
+  const style = STATUS_STYLES[status] || STATUS_STYLES.pending;
+  const totalItems = initialOrder.items.reduce((s, i) => s + i.quantity, 0);
 
   const handleStatusUpdate = (newStatus: string) => {
     const previousStatus = status;
@@ -68,101 +110,92 @@ export default function AdminOrderRow({ initialOrder }: Props) {
     });
   };
 
-  // High-visibility accent map configurations
-  const statusConfigMap: Record<
-    string,
-    {
-      label: string;
-      colorClass: string;
-      cardBorderClass: string;
-      cardBgClass: string;
-    }
-  > = {
-    pending: {
-      label: "در انتظار بررسی",
-      colorClass: "bg-amber-500 text-white border-transparent",
-      cardBorderClass: "border-amber-500/50 shadow-md shadow-amber-500/5",
-      cardBgClass: "bg-amber-500/[0.02]",
-    },
-    processing: {
-      label: "در حال آماده‌سازی",
-      colorClass: "bg-blue-500 text-white border-transparent",
-      cardBorderClass: "border-blue-500/50 shadow-md shadow-blue-500/5",
-      cardBgClass: "bg-blue-500/[0.02]",
-    },
-    paid: {
-      label: "تایید و پرداخت شده",
-      colorClass: "bg-emerald-600 text-white border-transparent",
-      cardBorderClass: "border-emerald-500/50 shadow-md shadow-emerald-500/5",
-      cardBgClass: "bg-emerald-500/[0.02]",
-    },
-    shipped: {
-      label: "ارسال شده",
-      colorClass: "bg-purple-500 text-white border-transparent",
-      cardBorderClass: "border-purple-300/40",
-      cardBgClass: "bg-purple-500/[0.01]",
-    },
-    delivered: {
-      label: "تحویل نهایی شده",
-      colorClass: "bg-neutral-200 text-neutral-600 border-neutral-300/60",
-      cardBorderClass: "border-border/60 opacity-75",
-      cardBgClass: "bg-secondary/[0.05]",
-    },
-    cancelled: {
-      label: "لغو شده",
-      colorClass: "bg-red-500 text-white border-transparent",
-      cardBorderClass: "border-red-400/40 opacity-80",
-      cardBgClass: "bg-red-500/[0.02]",
-    },
+  const handleSaveTracking = () => {
+    setErrorMsg(null);
+    setTrackingSaved(false);
+    startTransition(async () => {
+      const res = await updateOrderTrackingCode(initialOrder.id, trackingCode);
+      if (res.success) {
+        setTrackingSaved(true);
+      } else {
+        setErrorMsg(res.error || "خطا در ذخیره کد رهگیری");
+      }
+    });
   };
-
-  const currentStyle = statusConfigMap[status] || statusConfigMap.pending;
 
   return (
     <div
-      className={`p-5 border rounded-2xl space-y-4 transition-all duration-300 ${currentStyle.cardBorderClass} ${currentStyle.cardBgClass}`}
+      className={`rounded-2xl border border-primary/10 bg-secondary/25 transition-colors duration-200 ${
+        expanded ? "bg-secondary/40 border-accent/40" : "hover:bg-secondary/35"
+      } ${status === "delivered" || status === "cancelled" ? "opacity-80" : ""}`}
     >
-      {/* Invoice Meta Header */}
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/40 pb-3">
-        <div className="space-y-1">
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-black tracking-wider text-accent font-mono select-all">
-              {initialOrder.id}
-            </span>
-            <span
-              className={`text-[9px] border px-2 py-0.5 rounded-md font-bold tracking-wide ${currentStyle.colorClass}`}
-            >
-              {currentStyle.label}
-            </span>
+      {/* ─── COMPACT SCANNABLE SUMMARY ROW ─── */}
+      <div
+        role="button"
+        tabIndex={0}
+        onClick={() => setExpanded((prev) => !prev)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setExpanded((prev) => !prev);
+          }
+        }}
+        className="flex flex-wrap items-center justify-between gap-4 px-5 py-4 cursor-pointer select-none"
+      >
+        {/* Right: Order ID, Customer & Meta */}
+        <div className="flex items-center gap-4 min-w-0 flex-1">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <span className="text-sm font-bold text-primary truncate">
+                {initialOrder.customerName || "مشتری بدون نام"}
+              </span>
+              <span
+                className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-medium ${style.badge}`}
+              >
+                <span className={`h-1.5 w-1.5 rounded-full ${style.dot}`} />
+                {style.label}
+              </span>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-primary/50">
+              <span className="font-mono text-primary/70">
+                #{initialOrder.id}
+              </span>
+              <span>·</span>
+              <span>{initialOrder.city || "نامشخص"}</span>
+              <span>·</span>
+              <span>{totalItems.toLocaleString("fa-IR")} قلم</span>
+              <span>·</span>
+              <span>
+                {initialOrder.createdAt
+                  ? new Date(initialOrder.createdAt).toLocaleDateString("fa-IR")
+                  : "—"}
+              </span>
+            </div>
           </div>
-          <p className="text-[10px] text-muted-foreground font-medium">
-            تاریخ ثبت:{" "}
-            {initialOrder.createdAt
-              ? new Date(initialOrder.createdAt).toLocaleDateString("fa-IR")
-              : "نامشخص"}
-          </p>
         </div>
 
-        {/* Change Status Dropdown Selector Matrix */}
-        <div className="flex flex-col items-end gap-1">
-          <div className="flex items-center gap-2">
-            <label className="text-[10px] font-bold text-muted-foreground/80">
-              تغییر وضعیت سفارش:
-            </label>
+        {/* Left: Total + Quick Status + Expand Chevron */}
+        <div className="flex items-center gap-4 shrink-0">
+          <div className="text-left">
+            <span className="text-sm font-bold text-primary">
+              {initialOrder.total.toLocaleString("fa-IR")}
+            </span>
+            <span className="text-[10px] text-primary/50 mr-1">تومان</span>
+          </div>
+
+          <div
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+          >
             <select
               disabled={isPending || isTerminal}
               value={status}
               onChange={(e) => handleStatusUpdate(e.target.value)}
-              className="p-1.5 bg-background border border-border rounded-xl text-xs font-medium cursor-pointer focus:outline-none disabled:opacity-50"
+              aria-label="تغییر وضعیت سفارش"
+              className="px-3 py-1.5 rounded-xl bg-background border border-primary/12 text-xs font-medium text-primary cursor-pointer outline-none focus:border-accent disabled:opacity-50 disabled:cursor-not-allowed"
             >
-              {[
-                { id: "pending", label: "در انتظار بررسی" },
-                { id: "processing", label: "در حال آماده‌سازی" },
-                { id: "paid", label: "تایید و پرداخت شده" },
-                { id: "shipped", label: "ارسال شده" },
-                { id: "delivered", label: "تحویل نهایی شده" },
-                { id: "cancelled", label: "لغو شده" },
-              ].map((opt) => {
+              {STATUS_OPTIONS.map((opt) => {
                 const disabled =
                   opt.id !== status &&
                   !allowedNext.includes(opt.id as (typeof allowedNext)[number]);
@@ -174,107 +207,115 @@ export default function AdminOrderRow({ initialOrder }: Props) {
               })}
             </select>
           </div>
-          {errorMsg && (
-            <span className="text-[10px] text-red-500 font-medium">
-              {errorMsg}
-            </span>
-          )}
-        </div>
-      </div>
 
-      {/* Customer Delivery Sub-Card Grid Layout */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3 text-xs bg-background border border-border/40 p-3 rounded-xl text-muted-foreground">
-        <div>
-          <strong className="text-foreground font-semibold">گیرنده:</strong>{" "}
-          {initialOrder.customerName || "ثبت نشده"}
-        </div>
-        <div>
-          <strong className="text-foreground font-semibold">
-            تلفن هماهنگی:
-          </strong>{" "}
-          {initialOrder.customerPhone || "ثبت نشده"}
-        </div>
-        <div>
-          <strong className="text-foreground font-semibold">شهر مقصد:</strong>{" "}
-          {initialOrder.city || "ثبت نشده"}
-        </div>
-        <div className="md:col-span-3">
-          <strong className="text-foreground font-semibold">
-            نشانی تحویل محموله:
-          </strong>{" "}
-          {initialOrder.shippingAddress || "ثبت نشده"}
-        </div>
-        <div className="md:col-span-3 flex flex-wrap items-center gap-2 pt-2 border-t border-border/30">
-          <label className="text-[11px] font-semibold text-foreground shrink-0">
-            کد رهگیری پستی:
-          </label>
-          <input
-            type="text"
-            dir="ltr"
-            value={trackingCode}
-            onChange={(e) => {
-              setTrackingCode(e.target.value);
-              setTrackingSaved(false);
-            }}
-            placeholder="مثال: 24589000011223344556"
-            className="flex-1 min-w-[180px] px-2.5 py-1 bg-secondary/10 border border-border rounded-lg text-xs font-mono text-left text-foreground outline-none focus:border-accent"
+          <FiChevronDown
+            className={`w-4 h-4 text-primary/40 transition-transform duration-200 ${
+              expanded ? "rotate-180 text-primary" : ""
+            }`}
           />
-          <button
-            type="button"
-            disabled={isPending}
-            onClick={handleSaveTracking}
-            className="px-3 py-1 rounded-lg bg-primary text-background text-[11px] font-bold hover:opacity-90 disabled:opacity-50 cursor-pointer"
-          >
-            ذخیره
-          </button>
-          {trackingSaved && (
-            <span className="text-[11px] text-emerald-600 font-medium">
-              ذخیره شد
-            </span>
-          )}
         </div>
       </div>
 
-      {/* Embedded Historic Purchase Snippets List Layout */}
-      <div className="space-y-2">
-        <h3 className="text-[10px] font-bold tracking-wider text-muted-foreground uppercase">
-          اقلام فاکتور شده:
-        </h3>
-        <div className="divide-y divide-border/20 border border-border/30 rounded-xl bg-background/50 px-3 overflow-hidden">
-          {initialOrder.items.map((item) => (
-            <div
-              key={item.id}
-              className="py-2.5 flex justify-between text-xs items-center gap-4"
-            >
-              <div className="truncate">
-                <span className="font-semibold text-foreground block md:inline truncate">
-                  {item.snapshotName || "محصول پاک شده"}
-                </span>
-                <span className="text-[10px] text-muted-foreground md:mx-2 block md:inline mt-0.5 md:mt-0">
-                  برند: {item.snapshotBrand || "رویال"}
-                </span>
-              </div>
-              <div className="text-muted-foreground shrink-0 text-left font-medium">
-                <span>{item.quantity.toLocaleString("fa-IR")} عدد</span>
-                <span className="mx-1.5">×</span>
-                <span className="text-foreground font-semibold">
-                  {item.priceAtPurchase.toLocaleString("fa-IR")} تومان
-                </span>
+      {errorMsg && (
+        <div className="px-5 pb-3 text-[11px] text-rose-700 font-medium">
+          {errorMsg}
+        </div>
+      )}
+
+      {/* ─── EXPANDABLE DETAILS DRAWER ─── */}
+      {expanded && (
+        <div className="px-5 pb-5 pt-4 border-t border-primary/8 grid grid-cols-1 lg:grid-cols-12 gap-6">
+          {/* Items List */}
+          <div className="lg:col-span-7 space-y-2.5">
+            <p className="text-[11px] font-semibold text-primary/50 flex items-center gap-1.5">
+              <FiPackage className="w-3.5 h-3.5 text-accent" />
+              <span>اقلام سفارش</span>
+            </p>
+            <div className="rounded-xl bg-background/80 p-3.5 space-y-2.5">
+              {initialOrder.items.map((item) => (
+                <div
+                  key={item.id}
+                  className="flex items-center justify-between gap-4 text-xs"
+                >
+                  <div className="min-w-0">
+                    <span className="font-semibold text-primary">
+                      {item.snapshotName || "محصول حذف‌شده"}
+                    </span>
+                    {item.snapshotBrand && (
+                      <span className="text-[11px] text-primary/45 mr-2">
+                        {item.snapshotBrand}
+                      </span>
+                    )}
+                  </div>
+                  <div className="shrink-0 text-primary/70 font-medium">
+                    {item.quantity.toLocaleString("fa-IR")} ×{" "}
+                    <span className="text-primary font-semibold">
+                      {item.priceAtPurchase.toLocaleString("fa-IR")}
+                    </span>{" "}
+                    <span className="text-[10px] text-primary/45">تومان</span>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Shipping Info & Tracking Code */}
+          <div className="lg:col-span-5 space-y-4">
+            <div className="space-y-2">
+              <p className="text-[11px] font-semibold text-primary/50 flex items-center gap-1.5">
+                <FiMapPin className="w-3.5 h-3.5 text-accent" />
+                <span>اطلاعات ارسال</span>
+              </p>
+              <div className="rounded-xl bg-background/80 p-3.5 space-y-2 text-xs text-primary/75 leading-6">
+                <div className="flex items-center gap-2">
+                  <FiPhone className="w-3.5 h-3.5 text-primary/40 shrink-0" />
+                  <span className="font-mono select-all" dir="ltr">
+                    {initialOrder.customerPhone || "ثبت نشده"}
+                  </span>
+                </div>
+                <p>
+                  {initialOrder.city ? `${initialOrder.city} — ` : ""}
+                  {initialOrder.shippingAddress || "نشانی ثبت نشده"}
+                </p>
               </div>
             </div>
-          ))}
-        </div>
-      </div>
 
-      {/* Total Aggregation Invoice Row */}
-      <div className="pt-2 border-t border-border/40 flex justify-between items-baseline px-1">
-        <span className="text-xs font-semibold text-muted-foreground">
-          جمع کل فاکتور تسویه در محل:
-        </span>
-        <span className="text-base font-black text-primary">
-          {initialOrder.total.toLocaleString("fa-IR")} تومان
-        </span>
-      </div>
+            <div className="space-y-1.5">
+              <label className="text-[11px] font-semibold text-primary/50 block">
+                کد رهگیری پستی
+              </label>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  dir="ltr"
+                  value={trackingCode}
+                  onChange={(e) => {
+                    setTrackingCode(e.target.value);
+                    setTrackingSaved(false);
+                  }}
+                  placeholder="24589000011223344556"
+                  className="flex-1 px-3 py-2 rounded-xl bg-background border border-primary/12 text-xs font-mono text-left text-primary outline-none focus:border-accent"
+                />
+                <button
+                  type="button"
+                  disabled={isPending}
+                  onClick={handleSaveTracking}
+                  className="px-3.5 py-2 rounded-xl bg-primary text-background text-xs font-semibold hover:opacity-90 disabled:opacity-50 cursor-pointer inline-flex items-center gap-1"
+                >
+                  {trackingSaved ? (
+                    <>
+                      <FiCheck className="w-3.5 h-3.5" />
+                      <span>ثبت شد</span>
+                    </>
+                  ) : (
+                    <span>ذخیره</span>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
