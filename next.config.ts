@@ -19,14 +19,14 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    formats: ["image/avif", "image/webp"],
+    minimumCacheTTL: 2678400, // 31 days
     remotePatterns: [
       {
         protocol: "https",
-        hostname: "images.unsplash.com",
+        hostname: "**",
       },
     ],
-    // Allows images from local/self-hosted S3 (RustFS) endpoints without private-IP Next/Image rejections
-    unoptimized: true,
   },
   async headers() {
     return [

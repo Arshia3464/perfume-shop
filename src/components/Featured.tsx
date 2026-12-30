@@ -300,6 +300,7 @@ export default function FeaturedSection({
                 alt={spotlightName}
                 fill
                 sizes="(max-width: 1024px) 100vw, 50vw"
+                unoptimized={spotlightImage.includes("localhost")}
                 className={
                   spotlightProduct?.image ? "object-contain p-6 pb-20" : "object-cover"
                 }

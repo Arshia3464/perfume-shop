@@ -205,25 +205,25 @@ export default function Hero({ sliders }: HeroProps) {
             />
 
             <div className="relative z-10 h-[220px] w-[220px] sm:h-[300px] sm:w-[300px] lg:h-[500px] lg:w-[500px]">
-              {sliders.map((s, i) => (
+              <AnimatePresence mode="wait">
                 <motion.div
-                  key={s.id}
-                  animate={{
-                    opacity: i === current ? 1 : 0,
-                    scale: i === current ? 1 : 0.96,
-                  }}
-                  transition={{ duration: 0.55, ease: [0.25, 1, 0.5, 1] }}
+                  key={slide.id}
+                  initial={{ opacity: 0, scale: 0.96 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={{ opacity: 0, scale: 0.96 }}
+                  transition={{ duration: 0.45, ease: [0.25, 1, 0.5, 1] }}
                   className="absolute inset-0"
                 >
-                  {s.image ? (
+                  {slide.image ? (
                     <Image
-                      src={s.image}
-                      alt={s.text ?? "عطر منتخب"}
+                      src={slide.image}
+                      alt={slide.text ?? "عطر منتخب"}
                       fill
-                      priority={i === 0}
+                      priority={current === 0}
+                      fetchPriority={current === 0 ? "high" : "auto"}
                       sizes="(max-width: 640px) 220px, (max-width: 1024px) 300px, 500px"
                       className="object-contain drop-shadow-2xl select-none pointer-events-none"
-                      unoptimized={s.image.includes("localhost")}
+                      unoptimized={slide.image.includes("localhost")}
                     />
                   ) : (
                     <div className="absolute inset-0 flex items-center justify-center opacity-5">
@@ -231,7 +231,7 @@ export default function Hero({ sliders }: HeroProps) {
                     </div>
                   )}
                 </motion.div>
-              ))}
+              </AnimatePresence>
             </div>
 
             <AnimatePresence mode="wait">
