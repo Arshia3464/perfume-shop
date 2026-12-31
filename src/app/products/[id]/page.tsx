@@ -2,10 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { db } from "@/db";
 import { product, wishlistItem } from "@/db/schema";
-import { and, eq } from "drizzle-orm";
+import { and, desc, eq, ne, sql } from "drizzle-orm";
 import { resolveImageUrl } from "@/lib/images";
 import { getSession } from "@/lib/session";
 import { getSiteConfig } from "@/lib/site-config";
+import ProductCardGrid, {
+  type GridProductItem,
+} from "@/components/ProductCardGrid";
 
 import ProductClient from "./ProductClient";
 
@@ -74,28 +77,69 @@ export default async function ProductPage({
     notFound();
   }
 
-  let initialWishlisted = false;
-  if (session?.user) {
-    const wish = await db
-      .select({ id: wishlistItem.id })
-      .from(wishlistItem)
-      .where(
-        and(
-          eq(wishlistItem.userId, session.user.id),
-          eq(wishlistItem.productId, item.id),
-        ),
+  const [wishRows, rawSimilarRows] = await Promise.all([
+    session?.user
+      ? db
+          .select({ id: wishlistItem.id })
+          .from(wishlistItem)
+          .where(
+            and(
+              eq(wishlistItem.userId, session.user.id),
+              eq(wishlistItem.productId, item.id),
+            ),
+          )
+          .limit(1)
+      : Promise.resolve([]),
+    db
+      .select({
+        id: product.id,
+        name: product.name,
+        brand: product.brand,
+        price: product.price,
+        stock: product.stock,
+        volumeMl: product.volumeMl,
+        image: product.image,
+      })
+      .from(product)
+      .where(ne(product.id, item.id))
+      .orderBy(
+        sql`CASE WHEN ${product.season} = ${item.season ?? ""} THEN 0 WHEN ${product.gender} = ${item.gender} THEN 1 ELSE 2 END`,
+        desc(product.createdAt),
       )
-      .limit(1);
-    initialWishlisted = wish.length > 0;
-  }
+      .limit(4),
+  ]);
 
+  const initialWishlisted = wishRows.length > 0;
   const imageUrl = resolveImageUrl(item.image);
+  const similarProducts: GridProductItem[] = rawSimilarRows.map((p) => ({
+    ...p,
+    image: resolveImageUrl(p.image),
+  }));
 
   return (
-    <ProductClient
-      item={item}
-      imageUrl={imageUrl}
-      initialWishlisted={initialWishlisted}
-    />
+    <>
+      <ProductClient
+        item={item}
+        imageUrl={imageUrl}
+        initialWishlisted={initialWishlisted}
+      />
+
+      {similarProducts.length > 0 && (
+        <div className="border-t border-secondary/60">
+          <ProductCardGrid
+            eyebrow="پیشنهاد برای شما"
+            title="عطرهای مشابه"
+            subtitle="عطرهایی با حال‌وهوای نزدیک به این محصول"
+            viewAllHref={
+              item.season && item.season !== "all-season"
+                ? `/products?season=${item.season}`
+                : "/products"
+            }
+            viewAllLabel="مشاهده همه عطرها"
+            products={similarProducts}
+          />
+        </div>
+      )}
+    </>
   );
 }

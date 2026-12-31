@@ -1,16 +1,22 @@
 import { db } from "@/db";
 import { product, sliderItem } from "@/db/schema";
-import { asc, eq, ilike } from "drizzle-orm";
+import { asc, desc, eq, gt, sql } from "drizzle-orm";
 import Link from "next/link";
 import Hero from "@/components/Hero";
 import Featured, { type SpotlightProduct } from "@/components/Featured";
+import ProductCardGrid, {
+  type GridProductItem,
+} from "@/components/ProductCardGrid";
 import { resolveImageUrl } from "@/lib/images";
 import { getSiteConfig } from "@/lib/site-config";
+import { getCurrentSeason } from "@/lib/season";
 
 export const dynamic = "force-dynamic";
 
 export default async function HomePage() {
-  const [rawSliders, tuxedoMatch, fallbackMatch] = await Promise.all([
+  const currentSeason = getCurrentSeason();
+
+  const [rawSliders, newestRows, rawSeasonalRows] = await Promise.all([
     db
       .select()
       .from(sliderItem)
@@ -24,17 +30,25 @@ export default async function HomePage() {
         image: product.image,
       })
       .from(product)
-      .where(ilike(product.name, "%Tuxedo%"))
+      .orderBy(desc(product.createdAt))
       .limit(1),
     db
       .select({
         id: product.id,
         name: product.name,
         brand: product.brand,
+        price: product.price,
+        stock: product.stock,
+        volumeMl: product.volumeMl,
         image: product.image,
       })
       .from(product)
-      .limit(1),
+      .where(gt(product.stock, 0))
+      .orderBy(
+        sql`CASE WHEN ${product.season} = ${currentSeason.key} THEN 0 WHEN ${product.season} = 'all-season' THEN 1 ELSE 2 END`,
+        desc(product.createdAt),
+      )
+      .limit(4),
   ]);
 
   const sliders = rawSliders.map((slide) => ({
@@ -42,7 +56,7 @@ export default async function HomePage() {
     image: resolveImageUrl(slide.image),
   }));
 
-  const rawSpotlight = tuxedoMatch[0] ?? fallbackMatch[0] ?? null;
+  const rawSpotlight = newestRows[0] ?? null;
   const spotlightProduct: SpotlightProduct | null = rawSpotlight
     ? {
         id: rawSpotlight.id,
@@ -52,10 +66,15 @@ export default async function HomePage() {
       }
     : null;
 
+  const seasonalProducts: GridProductItem[] = rawSeasonalRows.map((p) => ({
+    ...p,
+    image: resolveImageUrl(p.image),
+  }));
+
   const siteConfig = getSiteConfig();
 
   return (
-    <div className="min-h-screen flex w-full overflow-x-hidden items-center justify-center text-white flex-col gap-6">
+    <div className="min-h-screen flex w-full overflow-x-hidden items-center justify-center text-white flex-col">
       {sliders.length > 0 ? (
         <Hero sliders={sliders} />
       ) : (
@@ -90,6 +109,18 @@ export default async function HomePage() {
           </div>
         </section>
       )}
+
+      {seasonalProducts.length > 0 && (
+        <ProductCardGrid
+          eyebrow={`پیشنهاد فصل ${currentSeason.label}`}
+          title={`عطرهای مناسب ${currentSeason.label}`}
+          subtitle="انتخاب‌هایی که برای هوای این فصل عالی هستند."
+          viewAllHref={`/products?season=${currentSeason.key}`}
+          viewAllLabel={`همه عطرهای ${currentSeason.label}`}
+          products={seasonalProducts}
+        />
+      )}
+
       <Featured spotlightProduct={spotlightProduct} />
     </div>
   );

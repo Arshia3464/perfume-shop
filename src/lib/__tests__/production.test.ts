@@ -19,6 +19,7 @@ import {
   escapeHtml,
   verifyUnsubscribeToken,
 } from "../sanitize";
+import { getCurrentSeason } from "../season";
 
 describe("rate-limit", () => {
   beforeEach(() => {
@@ -129,6 +130,27 @@ describe("sanitize & unsubscribe tokens", () => {
     expect(verifyUnsubscribeToken("user@example.com", token, "wrong-secret")).toBe(
       false,
     );
+  });
+});
+
+describe("getCurrentSeason", () => {
+  it("maps months accurately to Persian seasons", () => {
+    expect(getCurrentSeason(new Date("2026-01-15"))).toEqual({
+      key: "winter",
+      label: "زمستان",
+    });
+    expect(getCurrentSeason(new Date("2026-04-15"))).toEqual({
+      key: "spring",
+      label: "بهار",
+    });
+    expect(getCurrentSeason(new Date("2026-07-15"))).toEqual({
+      key: "summer",
+      label: "تابستان",
+    });
+    expect(getCurrentSeason(new Date("2026-10-15"))).toEqual({
+      key: "autumn",
+      label: "پاییز",
+    });
   });
 });
 

@@ -295,6 +295,11 @@ export default function FeaturedSection({
             </span>
 
             <div className="relative overflow-hidden rounded-3xl bg-secondary/20 border border-secondary/60 aspect-[4/5] w-full flex items-center justify-center shadow-xs z-10 p-6">
+              <div className="absolute top-4 right-4 z-20 flex items-center gap-1.5 rounded-full bg-primary px-3 py-1 text-[10px] font-bold text-background shadow-sm">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent" />
+                <span>جدیدترین محصول</span>
+              </div>
+
               <Image
                 src={spotlightImage}
                 alt={spotlightName}
@@ -309,7 +314,7 @@ export default function FeaturedSection({
               <div className="absolute bottom-4 right-4 left-4 rounded-2xl border border-secondary/40 bg-background/90 backdrop-blur-md p-4 flex items-center justify-between z-20 shadow-lg">
                 <div>
                   <span className="text-[9px] text-accent font-bold uppercase block mb-0.5">
-                    انتخاب منتخب خانه رویال
+                    تازه اضافه‌شده
                   </span>
                   <p className="font-bold text-sm text-primary">
                     {spotlightName}
@@ -328,28 +333,24 @@ export default function FeaturedSection({
             </div>
           </FadeUp>
 
-          {/* Curatorial Notes Typography Layout */}
+          {/* Storefront Highlights */}
           <div className="flex flex-col gap-5 lg:col-span-6 max-w-xl mx-auto lg:mx-0">
             <FadeUp>
-              <SectionEyebrow>نگاه ما به انتخاب عطر</SectionEyebrow>
+              <SectionEyebrow>جدیدترین محصول فروشگاه</SectionEyebrow>
             </FadeUp>
 
             <FadeUp delay={0.05}>
               <h2 className="text-2xl md:text-3xl font-black text-primary leading-tight">
-                رایحه‌ای متمایز،
+                عطر اصل را
                 <br />
-                روایتی نامرئی از اصالتی که
-                <br />
-                <span className="text-accent">هنوز به زبان نیامده است.</span>
+                <span className="text-accent">ساده و مطمئن خرید کنید</span>
               </h2>
             </FadeUp>
 
             <FadeUp delay={0.1}>
               <p className="text-xs md:text-sm leading-7 text-muted-foreground font-medium">
-                ما در خانه عطر رویال، با دوری از جریان‌های تکراری بازار،
-                گزیده‌ای از آثار اصیل عطرسازی جهان را در قالب دکانت‌های
-                استاندارد جمع‌آوری کرده‌ایم؛ انتخاب‌هایی متمایز و حساب‌شده که
-                برای ماندگاری در حافظه بویایی اطرافیان طراحی شده‌اند.
+                تمامی عطرهای فروشگاه از نسخه‌های اورجینال تهیه می‌شوند و با
+                بسته‌بندی ایمن و قیمت شفاف به سراسر کشور ارسال می‌گردند.
               </p>
             </FadeUp>
 
